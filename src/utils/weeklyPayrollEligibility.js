@@ -46,7 +46,7 @@ export const payrollDraftEligibleLines = (paymentType, lines = [], periodEnd = '
     || (line?.monthlyOvertimeOnly === true && line.worker?.payment_type === 'monthly'
       && isNormalPayrollWorkerOnDate(line.worker, periodEnd)
       && line.baseAmount === 0 && line.transportAmount >= 0 && line.holidayAmount === 0
-      && line.finalAmount === Math.round((line.transportAmount + line.overtimeAmount + Number(line.extraDayAmount || 0) + Number(line.sundayCarryAmount || 0) - Number(line.lateDeduction || 0)) * 100) / 100)) : (Array.isArray(lines) ? lines : [])
+      && line.finalAmount === Math.round((line.transportAmount + line.overtimeAmount + Number(line.extraDayAmount || 0) + Number(line.sundayCarryAmount || 0) - Number(line.lateDeduction || 0) - Number(line.recoveryAmount || 0)) * 100) / 100)) : (Array.isArray(lines) ? lines : [])
 )
 
 export const weeklyPayrollTotalsByCurrency = (lines = []) => (

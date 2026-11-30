@@ -1,3 +1,4 @@
+import {applyWeeklyRecovery} from './payrollRecovery.js'
 import { isChauffeurNormalOvertimeExcluded } from './weeklyPayrollOvertime.js'
 import { finalAttendanceStatus } from './finalAttendanceStatus.js'
 
@@ -186,7 +187,7 @@ export const applyPayrollAdjustments = (line, adjustments = []) => {
   const advanceAmount = money(adjustmentSummary.advanceAmount)
   const manualAdjustmentAmount = money(adjustmentSummary.otherAmount)
   const finalAmount = money(line.baseAmount + transportAmount + overtimeAmount + holidayAmount + bonusAmount - deductionAmount - advanceAmount + manualAdjustmentAmount)
-  return {
+  const adjusted = {
     ...line,
     transportAmount,
     overtimeAmount,
@@ -197,7 +198,9 @@ export const applyPayrollAdjustments = (line, adjustments = []) => {
     manualAdjustmentAmount,
     adjustmentSummary,
     finalAmount,
+    recoveryAmount: 0,
   }
+  return line.recoveryContext ? applyWeeklyRecovery(adjusted,line.recoveryContext.entries,line.recoveryContext.week) : adjusted
 }
 
 export const attachSundayEntitlements = (line, sundayPayments = [], settlementDue = line.cycle?.due || '') => {

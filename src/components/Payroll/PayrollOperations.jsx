@@ -1,3 +1,4 @@
+import PayrollRecoveryLedger from './PayrollRecoveryLedger'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getErrorMessage } from '../../api/axios'
 import { saveAttendanceManuallyRequest, updateAttendanceManuallyRequest } from '../../api/attendanceApi'
@@ -72,6 +73,7 @@ export default function PayrollOperations() {
       missingRateBlocker: Number(calculation.evening_overtime_minutes || 0) > 0 && stored.compensation_snapshot?.overtime_rate_per_hour == null,
       sundayCarryAmount: Number(calculation.sunday_carry_amount || 0), extraDayAmount: Number(calculation.extra_day_amount || 0), extraDays: Number(calculation.extra_days || 0), extraDayPremiums: summary.extra_day_premiums || [],
       lateDeduction: Number(calculation.late_deduction || 0), latenessDeductions: summary.lateness_deductions || [],
+      recoveryAmount: Number(calculation.recovery_amount || 0), recoveryAllocations: calculation.recovery_allocations || [],
       term: stored.compensation_snapshot || {},
       rules: stored.rule_snapshot || {},
       paymentType: stored.payment_type_snapshot,
@@ -361,6 +363,7 @@ export default function PayrollOperations() {
         <button className="btn-secondary" disabled={loading || saving || runActionSaving} onClick={draftRun ? refreshDraftFromAttendance : () => load()}>{t(draftRun ? 'payroll.refreshFromAttendance' : 'payroll.refresh')}</button>
       </div>
     </div></div>
+    <PayrollRecoveryLedger entries={data?.payrollRecoveries || []} />
     <PayrollNotes warnings={payrollWarnings} t={t} />
     <PayrollWorkerSearch lines={lines} paymentType="weekly" value={workerSearch} onChange={setWorkerSearch} onSelect={(line) => { setSelectedTeamId(String(line.worker.team_id || 'unassigned')); setEditingWorkerId(String(line.worker.id)) }} t={t} />
     {!selectedTeam ? <div className="mb-3 flex flex-wrap justify-end gap-2"><button type="button" className="btn-primary px-3 py-2" disabled={loading || !teamGroups.length} onClick={printEveryTeam}>{t('payroll.printAllTeams')}</button>{exportButtons(exportAllTeams)}</div> : null}
