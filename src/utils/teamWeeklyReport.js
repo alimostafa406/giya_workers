@@ -21,7 +21,8 @@ export const reportTotals = (lines) => lines.reduce((total, line) => {
 }, { workers: 0, workDays: 0, absentDays: 0, minutes: 0, currencies: {} })
 
 // Read-only projection. Attendance/wage classification remains in the existing
-// payroll engine; only this report's overtime source is replaced, never stored.
+// payroll engine. This report excludes Sunday carry from every Net projection;
+// canonical payouts, Sunday ledgers and saved snapshots are never changed.
 export function teamWeeklyReport(data, monday) {
   const dates = weeklyDates(monday), end = dates.at(-1)
   const periodWorkers = weeklyPayrollPeriodWorkers(data, monday, end)
@@ -56,7 +57,7 @@ export function teamWeeklyReport(data, monday) {
       payableOvertimeDays: s.attendance_summary_snapshot?.payable_overtime_days
         || (s.attendance_summary_snapshot?.manual_overtime_source_version === 1
           ? (s.attendance_summary_snapshot.days || []).map(day => ({ date: day.date, source: 'daily_manual', minutes: manualReportMinutes(day) })) : []),
-      finalAmount: overtimeAmount == null ? null : round(basePay + transportAmount + overtimeAmount + extraDayAmount + sundayCarryAmount - lateDeduction), unresolved: overtime.missingRateBlocker,
+      finalAmount: overtimeAmount == null ? null : round(basePay + transportAmount + overtimeAmount + extraDayAmount - lateDeduction), unresolved: overtime.missingRateBlocker,
     }
   }) : periodWorkers.filter((worker) => isWeeklyPayrollEligibleWorker(worker, end)).map((worker) => {
     const line = calculateWeeklyPayoutLine(data, monday, worker)
@@ -75,7 +76,7 @@ export function teamWeeklyReport(data, monday) {
     return { worker, currency: line.currency, workDays: line.presentDays + line.halfDays * Number(data.rules?.half_day_multiplier ?? .5),
       absentDays: line.absentDays, minutes, basePay, overtimeAmount, transportAmount, lateDeduction, extraDayAmount, extraDays, details: line.details,
       weeklyManualOverrideMinutes: line.weeklyManualOverrideMinutes, payableOvertimeDays: line.payableOvertimeDays,
-      finalAmount: basePay == null || overtimeAmount == null ? null : round(basePay + transportAmount + overtimeAmount + extraDayAmount + sundayCarryAmount - lateDeduction),
+      finalAmount: basePay == null || overtimeAmount == null ? null : round(basePay + transportAmount + overtimeAmount + extraDayAmount - lateDeduction),
       unresolved: line.extraDayConflict || !configured || overtime.missingRateBlocker || line.unresolvedDays > 0 }
   })
   // Monthly salary/cycle/deductions are deliberately never evaluated here.
@@ -87,7 +88,7 @@ export function teamWeeklyReport(data, monday) {
     const term = effective.term, attendanceLine = effective
     // Legacy locked weeks retain their old OT-only supplement behavior. New
     // transport is never added retrospectively to a frozen payroll population.
-    const extraDayAmount=locked?0:effective.extraDayAmount||0, extraDays=locked?0:effective.extraDays||0, sundayCarryAmount=locked?0:effective.sundayCarryAmount||0
+    const extraDayAmount=locked?0:effective.extraDayAmount||0, extraDays=locked?0:effective.extraDays||0
     const lateDeduction = locked ? 0 : effective.lateDeduction || 0
     const transportAmount = locked ? 0 : effective.transportAmount
     const overtimeAmount = effective.eveningOvertimeMinutes === 0 ? 0
@@ -97,7 +98,7 @@ export function teamWeeklyReport(data, monday) {
       absentDays: attendanceLine.absentDays, minutes: effective.eveningOvertimeMinutes, details: attendanceLine.details,
       weeklyManualOverrideMinutes: effective.weeklyManualOverrideMinutes, payableOvertimeDays: effective.payableOvertimeDays,
       basePay: 0, overtimeAmount, transportAmount, lateDeduction, extraDayAmount, extraDays,
-      finalAmount: overtimeAmount == null || (transportAmount > 0 && !term.currency_code) ? null : round(transportAmount + overtimeAmount + extraDayAmount + sundayCarryAmount - lateDeduction),
+      finalAmount: overtimeAmount == null || (transportAmount > 0 && !term.currency_code) ? null : round(transportAmount + overtimeAmount + extraDayAmount - lateDeduction),
       unresolved: effective.extraDayConflict || effective.missingRateBlocker || (!term.currency_code && (transportAmount > 0 || effective.eveningOvertimeMinutes > 0)) }
   // Do not add new zero-value population to old locked payroll snapshots.
   }).filter((line) => !locked || line.minutes > 0 || line.transportAmount > 0)
