@@ -13,5 +13,7 @@ it.each(['weekly','monthly'])('%s Sunday enters following weekly net once, separ
  const payload=payrollDraftLinePayload('run',line,'2026-10-19','2026-10-24','2026-10-24')
  expect(payload.calculation_snapshot.sunday_carry_amount).toBe(200)
  expect(()=>assertWeeklyPayoutDraftReady([payload],[line])).not.toThrow();expect(()=>assertWeeklyPayoutSnapshotComplete([payload])).not.toThrow()
- const report=teamWeeklyReport(data,'2026-10-19');expect(report.groups[0].lines[0].finalAmount).toBe(line.finalAmount)
+ const report=teamWeeklyReport(data,'2026-10-19');expect(report.groups[0].lines[0].finalAmount).toBe(before.finalAmount)
+ expect(report.totals.currencies.CDF.finalAmount).toBe(before.finalAmount)
+ expect(line.sundayCarryAmount).toBe(200)
 })
