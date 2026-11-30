@@ -1,0 +1,7 @@
+# Sunday cash overpayment recovery
+The business administrator attested that cash paid on 2026-11-28 used the old live calculation. There is no saved historical weekly run. This ledger records that attestation, not a fabricated historical payroll.
+Source: 36 existing 2026-11-22 Sunday base/transport ledger rows, CDF 1,394,153.84. Sunday OT CDF 37,375 is excluded. Source rows are copied into immutable creation audit metadata, never updated.
+First eligible recovery week: 2026-11-30 through 2026-12-05. Reservations serialize on worker recovery rows and exclude other draft reservations. Draft deletion releases reservations with an audit event. Only the paid run transition consumes the balance atomically. Remaining amounts survive worker team/active changes. The deduction is capped at available non-Sunday weekly pay and displayed separately.
+Initial creation uses the authenticated actor when available, otherwise the real database maintenance identity plus explicit user-request authorization evidence. No unrelated admin is impersonated. Later payroll deductions record paid_by/paid_by_viewer_id.
+No client write privileges exist on recovery tables. The source app's existing active-admin read RPC is explicit and bounded by worker ledger rows; existing payroll write/status/attendance locks remain in force.
+Regression SQL is transaction-only and must be rolled back. The seed is deployed once through migration history. Do not rerun the seed manually. Past finalized reports do not recalculate recovery.
