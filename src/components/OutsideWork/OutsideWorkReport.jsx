@@ -6,7 +6,7 @@ import { useTranslation } from '../../i18n/LanguageContext'
 import { kinshasaClock } from '../../utils/attendanceOperationalGate'
 import { foremanKey, formatClock, formatDuration, hasOutsideWorkForeman, weekDays } from '../../utils/outsideWork'
 import { outsideWorkDateLabel } from '../../utils/outsideWorkDateLabels'
-import { outsideWorkReport } from '../../utils/outsideWorkReports'
+import { outsideWorkReport, outsideWorkNonSundaySummary } from '../../utils/outsideWorkReports'
 import { searchOutsideWorkPeople } from '../../utils/outsideWorkRoster'
 import { outsideWorkReportLabels } from './outsideWorkReportLabels'
 import { outsideWorkDateFilterLabels } from './outsideWorkDateFilterLabels'
@@ -22,6 +22,15 @@ function Summary({ report, type, l, dateFiltered = false }) {
     ...(type === 'worker' ? [] : [[l.overtime, formatDuration(report.totalOvertimeMinutes)]]),
     ...(dateFiltered ? [[l.sundayCount, report.sundayCount], [l.workerDays, report.workerDayCount], [l.workerOvertime, formatDuration(report.workerOvertimeMinutes)]] : [])]
   return <div className="foreman-report-summary outside-report-summary">{metrics.map(([label, value]) => <div key={label}><p>{label}</p><strong><bdi dir="ltr">{value}</bdi></strong></div>)}</div>
+}
+
+function NonSundaySummary({ report, l, language }) {
+  const title = { ar: 'ملخص الأيام الأخرى — بدون الأحد', en: 'Other days summary — excluding Sundays', fr: 'Résumé des autres jours — hors dimanches' }[language] || 'Other days summary — excluding Sundays'
+  const metrics = [[l.days, report.dayCount], [l.movements, report.movementCount], [l.overtime, formatDuration(report.totalOvertimeMinutes)]]
+  return <section className="outside-report-non-sunday" aria-label={title}>
+    <h3 className="text-sm font-bold">{title}</h3>
+    <div className="outside-report-summary">{metrics.map(([label, value]) => <div key={label}><p>{label}</p><strong><bdi dir="ltr">{value}</bdi></strong></div>)}</div>
+  </section>
 }
 
 function ReportDetails({ report, workersById, language, l, print = false, showWorkers = false }) {
@@ -90,6 +99,7 @@ export default function OutsideWorkReport({ workers, teams, biometricIds }) {
   const workerOptions = search ? searchOutsideWorkPeople(people, search, biometricIds).filter(worker => worker.id !== selected) : people.filter(worker => worker.id !== selected)
   const teamOptions = useMemo(() => [...new Map([...teams.map(team => [String(team.id), team.name]), ...workers.filter(worker => worker.team_id).map(worker => [String(worker.team_id), worker.team_name]), ...rows.filter(row => row.team_id).map(row => [String(row.team_id), row.team?.name || '—'])]).entries()].sort((a, b) => a[1].localeCompare(b[1])), [teams, workers, rows])
   const report = useMemo(() => outsideWorkReport(rows, { from, to, status, type, selected, dayFilter, specificDates }, workersById), [rows, from, to, status, type, selected, dayFilter, specificDates, workersById])
+  const nonSundaySummary = useMemo(() => dayFilter === 'sundays' ? outsideWorkNonSundaySummary(rows, { from, to, type, selected }, workersById) : null, [rows, from, to, type, selected, dayFilter, workersById])
   const ready = valid && !loading && !error && (type === 'comprehensive' || Boolean(selected))
   const selectedName = type === 'foreman' ? foremen.find(([key]) => key === selected)?.[1] : type === 'worker' ? people.find(worker => worker.id === selected)?.full_name : ['team', 'destination'].includes(type) ? teamOptions.find(([id]) => id === selected)?.[1] : ''
   const preset = name => {
@@ -122,6 +132,7 @@ export default function OutsideWorkReport({ workers, teams, biometricIds }) {
       {!dateFiltered && <Summary report={report} type={type} l={l} />}
       {report.rows.length ? <ReportDetails report={report} workersById={workersById} language={language} l={l} showWorkers={dateFiltered} /> : <p className="outside-work-empty">{l.empty}</p>}
       {dateFiltered && <Summary report={report} type={type} l={l} dateFiltered />}
+      {nonSundaySummary && <NonSundaySummary report={nonSundaySummary} l={l} language={language} />}
     </>}
     <section className="outside-work-print" aria-hidden="true">
       {ready && <><h1>{l.title}</h1><h2>{l[type]}{selectedName ? ` — ${selectedName}` : ''}</h2><p><Period from={from} to={to} language={language} /></p>
