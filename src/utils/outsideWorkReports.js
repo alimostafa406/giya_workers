@@ -37,3 +37,11 @@ export function outsideWorkReport(rows, { from, to, status = 'final', type = 'co
     participationCount: participants.length, workerCount: new Set(participants.map(w => w.worker_id)).size,
     totalOvertimeMinutes: movements.reduce((sum, row) => sum + row.foremanOvertimeMinutes, 0) }
 }
+
+// Companion metrics use the whole selected range, not the exact-date/detail
+// selection. Reuse the report's FINAL-only scope and canonical foreman OT.
+export function outsideWorkNonSundaySummary(rows, options, workersById = new Map()) {
+  const report = outsideWorkReport(rows.filter(row => !isOutsideWorkSunday(row.work_date)),
+    { ...options, status: 'final', dayFilter: 'all', specificDates: [] }, workersById)
+  return { dayCount: report.dayCount, movementCount: report.movementCount, totalOvertimeMinutes: report.totalOvertimeMinutes }
+}

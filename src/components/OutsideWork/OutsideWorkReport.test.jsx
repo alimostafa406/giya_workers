@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { readFileSync } from 'node:fs'
 import { LanguageProvider } from '../../i18n/LanguageContext'
 import OutsideWorkReport from './OutsideWorkReport'
-import { isOutsideWorkSunday, outsideWorkReport } from '../../utils/outsideWorkReports'
+import { isOutsideWorkSunday, outsideWorkReport, outsideWorkNonSundaySummary } from '../../utils/outsideWorkReports'
 
 globalThis.React = React
 const api = vi.hoisted(() => ({ list: vi.fn() }))
@@ -205,5 +205,57 @@ describe('custom outside-work report center', () => {
     expect(report.totalOvertimeMinutes).toBe(300)
     expect(report.rows[1].participants.map(w => w.worker_id)).toEqual(['a', 'b'])
     expect(rows).toEqual(before)
+  })
+})
+
+describe('Sunday companion summary', () => {
+  const history = () => [
+    movement('sun', '2026-10-11', { foreman_name: 'Mostafa', end_time: '20:00:00' }),
+    movement('tue1', '2026-10-13', { foreman_name: 'Mostafa' }),
+    movement('tue2', '2026-10-13', { foreman_name: 'Mostafa', end_time: '18:00:00' }),
+    movement('wed', '2026-10-14', { foreman_name: 'Mostafa', end_time: '18:00:00' }),
+    movement('other', '2026-10-13', { foreman_worker_id: 'f2', foreman_name: 'Other', end_time: '20:00:00' }),
+    movement('draft', '2026-10-15', { status: 'draft', end_time: '23:00:00' }),
+    movement('outside', '2026-09-30', { end_time: '23:00:00' }),
+  ]
+  it('counts distinct non-Sunday dates and FINAL movements using canonical foreman overtime without mutation', () => {
+    const input=history(), before=structuredClone(input)
+    expect(outsideWorkNonSundaySummary(input,{from:'2026-10-01',to:'2026-10-15',type:'foreman',selected:'worker:f1',status:'all',dayFilter:'sundays',specificDates:['2026-10-11']}))
+      .toEqual({dayCount:2,movementCount:3,totalOvertimeMinutes:240})
+    expect(outsideWorkNonSundaySummary(input,{from:'2026-10-14',to:'2026-10-15',type:'foreman',selected:'worker:f1'}))
+      .toEqual({dayCount:1,movementCount:1,totalOvertimeMinutes:60})
+    expect(outsideWorkNonSundaySummary(input,{from:'2026-10-11',to:'2026-10-11'}))
+      .toEqual({dayCount:0,movementCount:0,totalOvertimeMinutes:0})
+    expect(input).toEqual(before)
+  })
+  it('shows only three companion metrics while keeping Sunday details/print and existing filters intact', async () => {
+    api.list.mockResolvedValue(history())
+    const {container}=open(); await loaded()
+    expect(container.querySelector('.outside-report-non-sunday')).toBeNull()
+    change('Report type','foreman');change('Select a foreman','worker:f1')
+    const calls=api.list.mock.calls.length
+    const controls=container.querySelectorAll('input,select').length
+    change('Day filter','sundays')
+    const summary=()=>container.querySelector('.outside-report-non-sunday')
+    const values=()=>[...summary().querySelectorAll('strong')].map(el=>el.textContent)
+    expect(values()).toEqual(['2','3','4 h'])
+    expect(summary().querySelectorAll('table,input,select,button')).toHaveLength(0)
+    expect(container.querySelectorAll('input,select')).toHaveLength(controls)
+    expect(container.querySelectorAll('.outside-report-day')).toHaveLength(2)
+    expect([...container.querySelectorAll('.outside-report-day h3')].map(el=>el.textContent)).toEqual(['Sunday, 10/11/2026','Sunday, 10/11/2026'])
+    const print=container.querySelector('.outside-work-print')
+    expect(print.querySelector('.outside-report-non-sunday')).toBeNull()
+    expect(print.textContent).not.toContain('2026-10-13')
+    expect(print.textContent).not.toContain('2026-10-14')
+    expect(api.list).toHaveBeenCalledTimes(calls)
+    change('Select a foreman','worker:f2')
+    expect(values()).toEqual(['1','1','3 h'])
+    change('Select a foreman','worker:f1')
+    change('Specific dates (override day filter)','2026-10-11');fireEvent.click(screen.getByRole('button',{name:'Add date'}))
+    expect(values()).toEqual(['2','3','4 h'])
+    change('From date','2026-10-14');await loaded()
+    expect(values()).toEqual(['1','1','1 h'])
+    change('Day filter','all')
+    expect(summary()).toBeNull()
   })
 })
