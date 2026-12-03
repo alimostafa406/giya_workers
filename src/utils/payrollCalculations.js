@@ -52,10 +52,10 @@ export const datesForRange = (start, end) => {
   return dates
 }
 
-export const monthlyCycle = (anchor) => {
+export const monthlyCycle = (anchor, referenceDate = null) => {
   if (!anchor) return null
   const anchorDay = Number(String(anchor).slice(-2))
-  const today = new Date(); today.setHours(12, 0, 0, 0)
+  const today = referenceDate ? atNoon(referenceDate) : new Date(); today.setHours(12, 0, 0, 0)
   const anniversary = (year, month) => new Date(year, month, Math.min(anchorDay, new Date(year, month + 1, 0).getDate()), 12)
   let start = anniversary(today.getFullYear(), today.getMonth())
   if (today < start) start = anniversary(today.getFullYear(), today.getMonth() - 1)
