@@ -1,3 +1,4 @@
+import './MonthlySalary.css'
 import {useEffect,useMemo,useState} from 'react'
 import {getMonthlySalarySetup,getMonthlySalaryPeriod} from '../api/monthlySalaryApi'
 import {persistPayrollDraftRequest,setWeeklyPayrollRunStatusRequest} from '../api/payrollOperationsApi'
@@ -36,7 +37,7 @@ export default function MonthlySalary(){
  }
  const dayStatus=d=>d.isFuture?'يوم قادم':d.medical?'مرضي (M)':d.outsideWork&&d.status==='present'?'حاضر — عمل خارجي (O)':!d.row?'غير مسجل':({present:'حاضر (P)',absent:'غائب (A)',half_day:'نصف يوم',late:'متأخر',future:'يوم قادم',pending:'قيد المراجعة',not_recorded:'غير مسجل'})[d.status]||d.status
  const headers=['العامل','كود الموظف','الفريق','الراتب الشهري','الأجر اليومي','أيام الحضور','أيام الغياب','مرضي (ضمن الغياب)','أيام العمل الخارجي','خصومات المعاش','إجمالي الراتب الأساسي','صافي المعاش']
- return <section dir={direction} className="space-y-3">
+ return <section dir={direction} className="monthly-salary-page space-y-3">
   <header className="surface-card p-4"><h1 className="text-xl font-extrabold">المعاش الشهري</h1><p className="text-sm text-(--muted)">الراتب الأساسي بعد خصم الغياب وفق القواعد الحالية. النقل والإضافي والأحد خارج هذا المعاش.</p></header>
   {error&&<p role="alert" className="alert alert--error">{error}</p>}
   <div className="surface-card flex flex-wrap items-end gap-3 p-3">

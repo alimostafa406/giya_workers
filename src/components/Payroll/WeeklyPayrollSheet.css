@@ -9,3 +9,16 @@
 [data-weekly-payroll-sheet] thead th:nth-child(12){width:8%}
 [data-weekly-payroll-sheet] .team-report-double bdi{display:inline-block}
 @media screen and (max-width:900px){[data-weekly-payroll-sheet] table{min-width:820px}}
+
+/* Recovery adds a fourteenth column. Keep the complete width budget explicit;
+   the original thirteen-column widths above remain unchanged. */
+[data-weekly-payroll-sheet][data-payroll-recovery] thead th:first-child{width:12%}
+[data-weekly-payroll-sheet][data-payroll-recovery] thead th:nth-child(n+2):nth-child(-n+7){width:4.5%}
+[data-weekly-payroll-sheet][data-payroll-recovery] thead th:nth-child(11){width:10%}
+[data-weekly-payroll-sheet][data-payroll-recovery] thead th:nth-child(13){width:8%}
+[data-weekly-payroll-sheet][data-payroll-recovery] thead th:nth-child(14){width:10%}
+@media screen {
+ [data-weekly-payroll-sheet] > table{min-width:1000px}
+ [data-weekly-payroll-sheet][data-payroll-recovery] > table{min-width:1120px}
+ [data-weekly-payroll-sheet] > table > :is(thead,tbody,tfoot) > tr > :is(th,td):not(:first-child){overflow-wrap:normal;white-space:nowrap}
+}
