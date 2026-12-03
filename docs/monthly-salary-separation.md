@@ -1,0 +1,9 @@
+# Monthly salary only
+Route /payroll/monthly-salary and the existing monthly tab share one page.
+The current monthly calculator remains the source for monthlyCycle, monthlyDailyValue, final attendance classification, absence and half-day deductions. Weekly and Sunday calculation functions are unchanged.
+Monthly transport, hourly OT, Double OT, Sunday and recovery components never enter monthly salary. Absence is already included in base_amount, so it is not subtracted a second time via deduction_amount.
+Medical M is canonical absent attendance; the existing monthly calculator deducts it. No new medical policy is introduced.
+FINAL outside work is a read-only evidence projection. A conflicting protected manual absent decision remains unchanged and blocks review. No attendance/configuration writes exist on this page.
+Configured anchor in the active compensation term determines the period; missing anchors block that worker's payroll. No historical anchor is silently substituted. PUATI 143 currently has salary CDF 650000, daily CDF 25000 (rule divisor26), but no active anchor. His monthly net cannot be safely calculated for a period until configured. Two of99 current monthly profiles have active anchors; all remaining incomplete profiles are listed.
+Summaries are for the selected period/currency; incomplete profiles are not paid. Future and unresolved days prevent review/finalization. Saved source fingerprint detects raw attendance, salary/rule and FINAL outside changes before review/finalization. Paid/finalized snapshots remain immutable. Duplicate monthly runs and overlapping worker salary periods are rejected database-side. The monthly lifecycle reuses existing payroll_run/payroll_line and actor fields; no new payment store or auth flow.
+Verification uses read-only production configuration plus rollback-only SQL fixtures. No real salary run is created by deployment.

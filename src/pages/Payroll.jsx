@@ -9,7 +9,7 @@ import { formatPayrollMoney } from '../utils/payrollCurrency'
 import { monthlyDailyValue } from '../utils/payrollCalculations'
 import PayrollOperations from '../components/Payroll/PayrollOperations'
 import PayrollHistory from '../components/Payroll/PayrollHistory'
-import MonthlyPayrollOperations from '../components/Payroll/MonthlyPayrollOperations'
+import MonthlySalary from './MonthlySalary'
 
 const lastDayOfMonth = (year, monthIndex) => new Date(year, monthIndex + 1, 0).getDate()
 
@@ -170,6 +170,7 @@ export default function Payroll() {
     </header>
     <div className="mb-4 flex flex-wrap gap-2">
       <button className="btn-secondary" type="button" onClick={() => setHistoryOpen((open) => !open)}>{t('payroll.payrollHistory')}</button>
+      <Link className="btn-secondary" to="/payroll/monthly-salary">المعاش الشهري</Link>
       <Link className="btn-secondary" to="/payroll/publication">{t('payroll.manageViewerPublication')}</Link>
       <Link className="btn-secondary" to="/payroll/compensation-review">{t('payroll.printCompensationReview')}</Link>
       <Link className="btn-primary" to="/payroll/sunday">عمل يوم الأحد</Link>
@@ -178,7 +179,7 @@ export default function Payroll() {
       <button type="button" className={section === 'weekly' ? 'btn-primary' : 'btn-secondary'} onClick={() => setSection('weekly')}>{t('payroll.weeklyOperations')}</button>
       <button type="button" className={section === 'monthly' ? 'btn-primary' : 'btn-secondary'} onClick={() => setSection('monthly')}>{t('payroll.monthlyOperations')}</button>
     </div>
-    {section === 'weekly' ? <PayrollOperations /> : <MonthlyPayrollOperations />}
+    {section === 'weekly' ? <PayrollOperations /> : <MonthlySalary />}
     {historyOpen ? <div className="mt-4"><PayrollHistory /></div> : null}
   </section>
 }
