@@ -50,3 +50,20 @@ test('zero overtime displays no positive amount and an unresolved rate keeps its
   expect(amountCell('UNRESOLVED RATE').textContent).toBe('—')
   expect(within(screen.getByRole('row', { name: /UNRESOLVED RATE/ })).getAllByRole('cell')[3].textContent).toContain('1h00')
 })
+
+
+test('keeps fourteen aligned columns when recovery is present without changing payroll values', () => {
+  const dates = ['2026-11-23','2026-11-24','2026-11-25','2026-11-26','2026-11-27','2026-11-28']
+  const worker = {...zarourLines[0], recoveryAmount: 1000, finalAmount: 12500}
+  const before = structuredClone(worker)
+  const {container,unmount} = render(<WeeklyPayrollSheet lines={[worker]} dates={dates} onEdit={() => {}} />)
+  expect(container.querySelector('[data-weekly-payroll-sheet]').dataset.payrollRecovery).toBe('true')
+  expect(container.querySelectorAll('thead th')).toHaveLength(14)
+  expect(container.querySelectorAll('tbody tr:first-child > td')).toHaveLength(14)
+  expect(container.querySelector('tbody tr:last-child > td:last-child').textContent).toContain('12,500')
+  expect(worker).toEqual(before)
+  unmount()
+  const normal = render(<WeeklyPayrollSheet lines={zarourLines} dates={dates} onEdit={() => {}} />)
+  expect(normal.container.querySelector('[data-payroll-recovery]')).toBeNull()
+  expect(normal.container.querySelectorAll('thead th')).toHaveLength(13)
+})

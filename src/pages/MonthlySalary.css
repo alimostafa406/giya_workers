@@ -1,0 +1,6 @@
+/* Monthly salary styles never target weekly payroll or shared table classes. */
+.monthly-salary-page{min-width:0;max-width:100%}
+.monthly-salary-page table{width:100%;table-layout:auto;border-collapse:collapse}
+.monthly-salary-page .overflow-x-auto{max-width:100%;overflow-x:auto}
+.monthly-salary-page th,.monthly-salary-page td{padding:.5rem;vertical-align:middle}
+.monthly-salary-page th{white-space:nowrap}

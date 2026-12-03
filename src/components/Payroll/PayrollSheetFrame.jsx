@@ -12,6 +12,6 @@ export const payrollSheetClasses={
 export function PayrollWorkerIdentity({worker,secondary,children}){
  return <><span className="text-start font-extrabold text-(--primary)">{worker.full_name}</span>{secondary&&<small className="block text-xs font-normal text-(--muted)">{secondary}</small>}<span className="mt-0.5 block text-xs font-medium text-(--muted)">{worker.employee_code||'—'}</span>{children}</>
 }
-export default function PayrollSheetFrame({children,variant='weekly'}){
- return <div className="surface-card overflow-x-auto bg-white" data-payroll-sheet={variant} data-weekly-payroll-sheet={variant==='weekly'?true:undefined}><table className="w-full table-fixed border-collapse text-sm">{children}</table></div>
+export default function PayrollSheetFrame({children,variant='weekly',hasRecovery=false}){
+ return <div className="surface-card overflow-x-auto bg-white" data-payroll-sheet={variant} data-payroll-recovery={hasRecovery || undefined} data-weekly-payroll-sheet={variant==='weekly'?true:undefined}><table className="w-full table-fixed border-collapse text-sm">{children}</table></div>
 }

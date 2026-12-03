@@ -42,3 +42,13 @@ it('is linked from the protected router, sidebar and existing payroll page',()=>
  expect(readFileSync('src/components/Sidebar/Sidebar.jsx','utf8')).toContain("to: '/payroll/monthly-salary'")
  expect(readFileSync('src/pages/Payroll.jsx','utf8')).toContain('to="/payroll/monthly-salary"')
 })
+
+it('isolates monthly presentation from the weekly payroll route',()=>{
+ const weekly=readFileSync('src/pages/Payroll.jsx','utf8')
+ expect(weekly).not.toContain("import MonthlySalary")
+ expect(weekly).not.toContain('<MonthlySalary')
+ expect(weekly).toContain('<PayrollOperations />')
+ const css=readFileSync('src/pages/MonthlySalary.css','utf8')
+ expect(css.split('\n').filter(line=>line.includes('{')).every(line=>line.startsWith('.monthly-salary-page'))).toBe(true)
+ expect(readFileSync('src/pages/MonthlySalary.jsx','utf8')).toContain('monthly-salary-page space-y-3')
+})
