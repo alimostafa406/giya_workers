@@ -24,3 +24,11 @@ export async function saveSundayEvidence(date,row,{first,last,minutes,note='',re
  notifySundayEvidenceUpdate(date)
  return data
 }
+
+export async function transferBiometricToExtraDay(date,rows) {
+ const {data,error}=await getSupabaseClient().rpc('admin_transfer_biometric_to_extra_day',{
+  p_date:date,p_entries:rows.map(row=>({worker_id:row.worker.id,source_fingerprint:row.source_fingerprint,expected_version:row.review?.version||0})),
+ })
+ if(error)throw error
+ return data
+}

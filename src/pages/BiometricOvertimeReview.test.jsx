@@ -4,8 +4,8 @@ import { afterEach,expect,it,vi } from 'vitest'
 import { cleanup,fireEvent,render,screen,waitFor } from '@testing-library/react'
 import BiometricOvertimeReview from './BiometricOvertimeReview'
 globalThis.React=React
-const mock=vi.hoisted(()=>({load:vi.fn(),decide:vi.fn()}))
-vi.mock('../api/biometricOvertimeReviewApi',()=>({getBiometricOvertimeReviews:mock.load,decideBiometricOvertime:mock.decide}))
+const mock=vi.hoisted(()=>({load:vi.fn(),decide:vi.fn(),transfer:vi.fn()}))
+vi.mock('../api/biometricOvertimeReviewApi',()=>({getBiometricOvertimeReviews:mock.load,decideBiometricOvertime:mock.decide,transferBiometricToExtraDay:mock.transfer}))
 vi.mock('../utils/attendanceOperationalGate',()=>({kinshasaClock:()=>({date:'2026-10-23'})}))
 const fixture=()=>['Weekly','Monthly'].map((name,i)=>({worker:{id:name,full_name:name,employee_code:String(i+1),team_id:'t',team_name:'Team',payment_type:i?'monthly':'weekly',is_active:true,staff_classification:'normal'},attendance:{id:name,worker_id:name,attendance_date:'2026-10-23',status:'present',attendance_source:'biometric',check_in:'08:00:00',check_out:'19:30:00',updated_at:'v'},source_fingerprint:'fp',review:null,locked:false}))
 afterEach(()=>{cleanup();vi.clearAllMocks()})
@@ -43,4 +43,27 @@ it('empty and API errors render; failed decisions retain visible error after rel
  render(<BiometricOvertimeReview />);await screen.findByRole('checkbox',{name:'Weekly'})
  fireEvent.click(screen.getAllByRole('button',{name:'موافقة',exact:true})[0])
  await waitFor(()=>expect(screen.getByRole('alert').textContent).toContain('Biometric evidence changed'))
+})
+
+it.each([false,true])('manual %s transfer requires confirmation, reloads canonical data and never approves payroll',async bulk=>{
+ const data=fixture(),before=JSON.stringify(data)
+ mock.load.mockResolvedValueOnce(data).mockResolvedValue(data.map(r=>({...r,extra_day_review_blocked:true})))
+ mock.transfer.mockResolvedValue([])
+ const confirm=vi.spyOn(window,'confirm').mockReturnValue(false)
+ render(<BiometricOvertimeReview />)
+ await screen.findByRole('checkbox',{name:'Weekly'})
+ expect(mock.transfer).not.toHaveBeenCalled()
+ const label=bulk?'تحويل المحددين إلى يوم إضافي كامل':'تحويل إلى يوم إضافي كامل'
+ if(bulk){fireEvent.click(screen.getByRole('checkbox',{name:'Weekly'}));fireEvent.click(screen.getByRole('checkbox',{name:'Monthly'}))}
+ fireEvent.click(screen.getAllByRole('button',{name:label})[0])
+ expect(mock.transfer).not.toHaveBeenCalled()
+ confirm.mockReturnValue(true)
+ fireEvent.click(screen.getAllByRole('button',{name:label})[0])
+ await waitFor(()=>expect(mock.transfer).toHaveBeenCalledOnce())
+ expect(mock.transfer.mock.calls[0][1]).toHaveLength(bulk?2:1)
+ await waitFor(()=>expect(screen.queryByRole('checkbox',{name:'Weekly'})).toBeNull())
+ expect(mock.decide).not.toHaveBeenCalled()
+ expect(JSON.stringify(data)).toBe(before)
+ expect(screen.getByRole('link',{name:'مراجعة اليوم الإضافي الكامل'}).getAttribute('href')).toContain('/attendance/double-overtime-review')
+ confirm.mockRestore()
 })
