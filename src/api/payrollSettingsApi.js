@@ -58,8 +58,23 @@ export const getPayrollSettingsWorkersRequest = async (period = {}) => {
 }
 
 export const saveWorkerPayrollSettingsRequest = async (worker, values) => {
-  const plan = buildWorkerPayrollSettingsSavePlan(worker, values, localIsoDate())
   const client = getSupabaseClient()
+  const today = localIsoDate()
+  // Weekly rows contain derived zero salary. Re-read persistent monthly fields
+  // when the caller did not explicitly edit them; never save the display term.
+  if (values.payment_type === 'monthly' && (values.monthly_salary_edited === false || values.monthly_cycle_edited === false
+    || !Object.hasOwn(values, 'monthly_salary') || !Object.hasOwn(values, 'monthly_payroll_cycle_start_date'))) {
+    const [term, profile] = await Promise.all([
+      client.from('worker_payroll_compensation').select('*').eq('worker_id', worker.id).eq('payment_type', 'monthly')
+        .lte('effective_from', today).or(`effective_to.is.null,effective_to.gte.${today}`).order('effective_from', {ascending:false}).limit(1).maybeSingle(),
+      client.from('worker_payroll_profile').select('monthly_salary').eq('worker_id',worker.id).maybeSingle(),
+    ])
+    if (term.error) throw term.error
+    if (profile.error) throw profile.error
+    worker = {...worker, monthly_salary:profile.data?.monthly_salary ?? null, payroll_compensation:term.data,
+      payroll_compensation_terms:term.data ? [term.data] : []}
+  }
+  const plan = buildWorkerPayrollSettingsSavePlan(worker, values, today)
 
   // A term is keyed by worker/effective date. Re-saving a planned current or
   // future date corrects that term; a later effective date always preserves it.

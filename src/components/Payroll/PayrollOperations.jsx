@@ -1,3 +1,4 @@
+import { currentPayrollCompensation } from '../../utils/payrollSettings'
 import PayrollRecoveryLedger from './PayrollRecoveryLedger'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getErrorMessage } from '../../api/axios'
@@ -230,7 +231,7 @@ export default function PayrollOperations() {
     } catch (e) { setError(getErrorMessage(e)) } finally { setSavingAttendance(false) }
   }
   const saveSheetEdit = async (line, values) => {
-    const term = line.term || {}
+    const term = currentPayrollCompensation(line.worker, new Date().toLocaleDateString('en-CA', {timeZone:'Africa/Kinshasa'})) || {}
     const compensation = values.compensation || {}
     const selectedPaymentType = compensation.paymentType || line.worker.payment_type || 'weekly'
     const compensationChanged = selectedPaymentType !== line.worker.payment_type
@@ -271,6 +272,8 @@ export default function PayrollOperations() {
           currency_code: compensation.currencyCode,
           daily_rate: compensation.dailyRate,
           monthly_salary: compensation.monthlySalary,
+          monthly_salary_edited: compensation.monthlySalaryEdited,
+          monthly_cycle_edited: compensation.monthlyCycleEdited,
           monthly_payroll_cycle_start_date: compensation.monthlyCycleStart,
           daily_transport_allowance: compensation.dailyTransportAllowance,
           overtime_rate_per_hour: compensation.overtimeRate,

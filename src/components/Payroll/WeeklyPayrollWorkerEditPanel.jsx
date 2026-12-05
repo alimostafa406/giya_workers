@@ -1,3 +1,4 @@
+import { currentPayrollCompensation } from '../../utils/payrollSettings'
 import { useEffect, useMemo, useState } from 'react'
 import Modal from '../Modal/Modal'
 import { useTranslation } from '../../i18n/LanguageContext'
@@ -6,10 +7,6 @@ import { monthlyDailyValue } from '../../utils/payrollCalculations'
 import { formatPayrollMoney } from '../../utils/payrollCurrency'
 
 const adjustmentTypes = ['bonus', 'deduction', 'advance', 'other']
-
-const latestTermForType = (line, paymentType) => (line?.worker?.payroll_compensation_terms || [])
-  .filter((term) => term.payment_type === paymentType)
-  .sort((left, right) => String(right.effective_from).localeCompare(String(left.effective_from)))[0] || null
 
 export default function WeeklyPayrollWorkerEditPanel({ line, dates, hasDraft, saving, onClose, onSave }) {
   const { t, language } = useTranslation()
@@ -30,9 +27,13 @@ export default function WeeklyPayrollWorkerEditPanel({ line, dates, hasDraft, sa
   const [overtimeRate, setOvertimeRate] = useState('')
   const [overtimeStartTime, setOvertimeStartTime] = useState('')
   const [effectiveFrom, setEffectiveFrom] = useState(localIsoDate())
+  const [monthlySalaryEdited, setMonthlySalaryEdited] = useState(false)
+  const [monthlyCycleEdited, setMonthlyCycleEdited] = useState(false)
   const [sundayWorked, setSundayWorked] = useState(false)
 
   useEffect(() => {
+    const settingsTerm = currentPayrollCompensation(line?.worker, localIsoDate()) || {}
+    setMonthlySalaryEdited(false); setMonthlyCycleEdited(false)
     setStatuses(initialStatuses)
     setCheckIns(Object.fromEntries((line?.details || []).map((detail) => [detail.date, String(detail.row?.check_in || '').slice(0, 5)])))
     setOvertimeHours(String(line?.overtimeHours || 0))
@@ -41,13 +42,13 @@ export default function WeeklyPayrollWorkerEditPanel({ line, dates, hasDraft, sa
     setAdjustmentAmount('')
     setReason('')
     setPaymentType(line?.worker?.payment_type || line?.paymentType || 'weekly')
-    setCurrencyCode(line?.term?.currency_code || line?.currency || '')
-    setDailyRate(line?.term?.daily_rate ?? '')
-    setMonthlySalary(line?.term?.monthly_salary ?? line?.worker?.monthly_salary ?? '')
-    setMonthlyCycleStart(line?.term?.monthly_payroll_cycle_start_date || '')
-    setDailyTransportAllowance(line?.term?.daily_transport_allowance ?? '')
-    setOvertimeRate(line?.term?.overtime_rate_per_hour ?? '')
-    setOvertimeStartTime(line?.term?.overtime_start_time || '')
+    setCurrencyCode(settingsTerm.currency_code || line?.currency || '')
+    setDailyRate(settingsTerm.daily_rate ?? '')
+    setMonthlySalary(settingsTerm.monthly_salary ?? line?.worker?.monthly_salary ?? '')
+    setMonthlyCycleStart(settingsTerm.monthly_payroll_cycle_start_date || '')
+    setDailyTransportAllowance(settingsTerm.daily_transport_allowance ?? '')
+    setOvertimeRate(settingsTerm.overtime_rate_per_hour ?? '')
+    setOvertimeStartTime(settingsTerm.overtime_start_time || '')
     setEffectiveFrom(localIsoDate())
     setSundayWorked(Boolean(line?.sundayPayment && line.sundayPayment.payment_status !== 'cancelled'))
   }, [initialStatuses, line])
@@ -57,7 +58,8 @@ export default function WeeklyPayrollWorkerEditPanel({ line, dates, hasDraft, sa
   const derivedDailyValue = paymentType === 'monthly' ? monthlyDailyValue(monthlySalary, monthlyDivisor) : null
   const statusOptions = [['not_recorded', t('dashboard.notRecorded'), true], ['present', t('attendance.present'), false], ['late', t('attendance.late'), false], ['half_day', t('attendance.halfDay'), false], ['absent', t('attendance.absent'), false]]
   const selectPaymentType = (nextType) => {
-    const savedTerm = latestTermForType(line, nextType)
+    const savedTerm = currentPayrollCompensation(line?.worker, localIsoDate(), nextType)
+    setMonthlySalaryEdited(nextType !== line.worker.payment_type); setMonthlyCycleEdited(nextType !== line.worker.payment_type)
     setPaymentType(nextType)
     setCurrencyCode(savedTerm?.currency_code || '')
     setDailyRate(nextType === 'weekly' ? savedTerm?.daily_rate ?? '' : '')
@@ -71,7 +73,7 @@ export default function WeeklyPayrollWorkerEditPanel({ line, dates, hasDraft, sa
     event.preventDefault()
     onSave(line, {
       statuses, checkIns, overtimeHours, transportAmount, adjustmentType, adjustmentAmount, reason,
-      sundayWorked, compensation: { paymentType, currencyCode, dailyRate, monthlySalary, monthlyCycleStart, dailyTransportAllowance, overtimeRate, overtimeStartTime, effectiveFrom },
+      sundayWorked, compensation: { paymentType, currencyCode, dailyRate, monthlySalary, monthlyCycleStart, monthlySalaryEdited, monthlyCycleEdited, dailyTransportAllowance, overtimeRate, overtimeStartTime, effectiveFrom },
     })
   }
 
@@ -96,8 +98,8 @@ export default function WeeklyPayrollWorkerEditPanel({ line, dates, hasDraft, sa
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-bold">{t('payroll.currency')}<select className="input-base mt-1" value={currencyCode} onChange={(event) => setCurrencyCode(event.target.value)}><option value="">—</option><option value="CDF">CDF</option><option value="USD">USD</option></select></label>
           {paymentType === 'weekly' ? <label className="text-sm font-bold">{t('payroll.dailyRate')}<input className="input-base mt-1" type="number" min="0" step="0.01" value={dailyRate} onChange={(event) => setDailyRate(event.target.value)} /></label> : <>
-            <label className="text-sm font-bold">{t('payroll.monthlySalary')}<input className="input-base mt-1" type="number" min="0" step="0.01" value={monthlySalary} onChange={(event) => setMonthlySalary(event.target.value)} /></label>
-            <label className="text-sm font-bold">{t('payroll.cycleStart')}<input className="input-base mt-1" type="date" value={monthlyCycleStart} onChange={(event) => setMonthlyCycleStart(event.target.value)} /></label>
+            <label className="text-sm font-bold">{t('payroll.monthlySalary')}<input className="input-base mt-1" type="number" min="0" step="0.01" value={monthlySalary} onChange={(event) => {setMonthlySalary(event.target.value); setMonthlySalaryEdited(true)}} /></label>
+            <label className="text-sm font-bold">{t('payroll.cycleStart')}<input className="input-base mt-1" type="date" value={monthlyCycleStart} onChange={(event) => {setMonthlyCycleStart(event.target.value); setMonthlyCycleEdited(true)}} /></label>
           </>}
           <label className="text-sm font-bold">{t('payroll.transport')}<input className="input-base mt-1" type="number" min="0" step="0.01" value={dailyTransportAllowance} onChange={(event) => setDailyTransportAllowance(event.target.value)} /></label>
           <label className="text-sm font-bold">{t('payroll.overtimeRate')}<input className="input-base mt-1" type="number" min="0" step="0.01" value={overtimeRate} onChange={(event) => setOvertimeRate(event.target.value)} /></label>
