@@ -1,3 +1,4 @@
+import MonthlySalaryRecovery from '../pages/MonthlySalaryRecovery'
 import MonthlySalary from '../pages/MonthlySalary'
 import { useEffect } from 'react'
 import {
@@ -174,6 +175,7 @@ function AppRouter() {
             <Route path="/settings" element={<AttendanceOvertimeSettings />} />
             <Route path="/settings/attendance-overtime" element={<AttendanceOvertimeSettings />} />
             <Route path="/payroll" element={<Payroll />} />
+            <Route path="/payroll/monthly-salary-recovery" element={<MonthlySalaryRecovery />} />
             <Route path="/payroll/monthly-salary" element={<MonthlySalary />} />
             <Route path="/payroll/sunday" element={<SundayPayroll />} />
             <Route path="/payroll/sunday-overtime" element={<SundayOvertimeReview />} />
