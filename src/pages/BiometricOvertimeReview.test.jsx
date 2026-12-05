@@ -47,8 +47,8 @@ it('empty and API errors render; failed decisions retain visible error after rel
 
 it.each([false,true])('manual %s transfer requires confirmation, reloads canonical data and never approves payroll',async bulk=>{
  const data=fixture(),before=JSON.stringify(data)
- mock.load.mockResolvedValueOnce(data).mockResolvedValue(data.map(r=>({...r,extra_day_review_blocked:true})))
- mock.transfer.mockResolvedValue([])
+ mock.load.mockResolvedValueOnce(data).mockResolvedValue(data.map(r=>({...r,extra_day_review_blocked:true,full_day_transfer:{decision:'pending'}})))
+ mock.transfer.mockImplementation(async(date,rows)=>rows.map(r=>({worker_id:r.worker.id,work_date:date,status:'pending'})))
  const confirm=vi.spyOn(window,'confirm').mockReturnValue(false)
  render(<BiometricOvertimeReview />)
  await screen.findByRole('checkbox',{name:'Weekly'})
@@ -65,5 +65,17 @@ it.each([false,true])('manual %s transfer requires confirmation, reloads canonic
  expect(mock.decide).not.toHaveBeenCalled()
  expect(JSON.stringify(data)).toBe(before)
  expect(screen.getByRole('link',{name:'مراجعة اليوم الإضافي الكامل'}).getAttribute('href')).toContain('/attendance/double-overtime-review')
+ confirm.mockRestore()
+})
+
+it('never announces transfer success when the RPC does not persist a canonical destination',async()=>{
+ mock.load.mockResolvedValue(fixture());mock.transfer.mockResolvedValue([])
+ const confirm=vi.spyOn(window,'confirm').mockReturnValue(true)
+ render(<BiometricOvertimeReview />)
+ await screen.findByRole('checkbox',{name:'Weekly'})
+ fireEvent.click(screen.getAllByRole('button',{name:'تحويل إلى يوم إضافي كامل'})[0])
+ await screen.findByRole('alert')
+ expect(screen.getByRole('checkbox',{name:'Weekly'})).toBeTruthy()
+ expect(mock.decide).not.toHaveBeenCalled()
  confirm.mockRestore()
 })

@@ -71,11 +71,17 @@ export default function BiometricOvertimeReview({ report } = {}) {
     if (!window.confirm('تحويل هذا العامل أو المحددين إلى مراجعة يوم إضافي كامل؟')) return
     setSaving(true); setError(''); setMessage('')
     try {
-      await transferBiometricToExtraDay(date,current)
-      setSources(old=>old.map(source=>current.some(row=>row.worker.id===source.worker.id)?{...source,extra_day_review_blocked:true}:source))
+      const saved = await transferBiometricToExtraDay(date,current)
+      if (!Array.isArray(saved) || current.some(row=>!saved.some(result=>result.worker_id===row.worker.id && result.work_date===date && result.status==='pending'))) {
+        throw new Error('لم يتم تأكيد حفظ التحويل، أعد التحميل')
+      }
+      const refreshed = await getBiometricOvertimeReviews(date)
+      setSources(refreshed)
+      if (current.some(row=>!refreshed.some(source=>source.worker.id===row.worker.id && source.full_day_transfer?.decision==='pending' && source.extra_day_review_blocked))) {
+        throw new Error('تعذر تأكيد التحويل المحفوظ، راجع صفحة اليوم الإضافي الكامل')
+      }
       setSelected([])
       setMessage('تم التحويل إلى مراجعة اليوم الإضافي الكامل، بانتظار الموافقة')
-      setReload(n=>n+1)
     } catch(e) { setError(getErrorMessage(e)); setReload(n=>n+1) }
     finally { setSaving(false) }
   }
