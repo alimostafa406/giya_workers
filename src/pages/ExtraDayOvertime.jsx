@@ -16,7 +16,8 @@ const key=r=>`${r.worker_id}|${r.work_date}`
 const actionable=r=>!r.locked&&['pending','stale'].includes(r.status)
 export default function ExtraDayOvertime() {
   const today=kinshasaClock().date
-  const [date,setDate]=useState(today),[team,setTeam]=useState(''),[teams,setTeams]=useState([]),[rows,setRows]=useState([]),[selected,setSelected]=useState([])
+  const requested=new URLSearchParams(window.location.search).get('date')
+  const [date,setDate]=useState(requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) && requested<=today ? requested : today),[team,setTeam]=useState(''),[teams,setTeams]=useState([]),[rows,setRows]=useState([]),[selected,setSelected]=useState([])
   const end='00:00:00',tolerance='0'
   const [request,setRequest]=useState(null)
   const [status,setStatus]=useState('pending')

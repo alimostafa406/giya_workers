@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getBiometricOvertimeReviews, decideBiometricOvertime } from '../api/biometricOvertimeReviewApi'
+import { getBiometricOvertimeReviews, decideBiometricOvertime, transferBiometricToExtraDay } from '../api/biometricOvertimeReviewApi'
 import { biometricReviewRows, biometricReviewTitle, formatBiometricOvertimeDuration as hours } from '../utils/biometricOvertimeReview'
 import { kinshasaClock } from '../utils/attendanceOperationalGate'
 import { getErrorMessage } from '../api/axios'
@@ -64,10 +64,26 @@ export default function BiometricOvertimeReview({ report } = {}) {
     } catch(e) { setError(getErrorMessage(e)); setReload((n)=>n+1) }
     finally { setSaving(false) }
   }
+  const canTransfer = row => !row.locked && !row.stale && row.status === 'pending' && (!row.review?.decision || row.review.decision === 'pending')
+  const transfer = async entries => {
+    const current = entries.filter(canTransfer)
+    if (!current.length || saving || loading || current.length > 200) return
+    if (!window.confirm('تحويل هذا العامل أو المحددين إلى مراجعة يوم إضافي كامل؟')) return
+    setSaving(true); setError(''); setMessage('')
+    try {
+      await transferBiometricToExtraDay(date,current)
+      setSources(old=>old.map(source=>current.some(row=>row.worker.id===source.worker.id)?{...source,extra_day_review_blocked:true}:source))
+      setSelected([])
+      setMessage('تم التحويل إلى مراجعة اليوم الإضافي الكامل، بانتظار الموافقة')
+      setReload(n=>n+1)
+    } catch(e) { setError(getErrorMessage(e)); setReload(n=>n+1) }
+    finally { setSaving(false) }
+  }
   const selectedVisible = visible.filter((r)=>selected.includes(r.worker.id)&&!r.locked)
   const busy = loading || report?.loading
   return <section dir="rtl" className={`space-y-4 ${report ? 'daily-report-print-root' : ''}`}><h1 className="text-2xl font-bold">{report?.title || biometricReviewTitle}</h1>
     {report && <><style>{'@media print { @page { size: A4 landscape; margin: 12mm; } .biometric-review-controls { display: none !important; } }'}</style><p>{report.formattedDate}</p></>}
+    <a className="biometric-review-controls btn-secondary inline-block" href={`/attendance/double-overtime-review?date=${date}`}>مراجعة اليوم الإضافي الكامل</a>
     <p className="text-sm text-(--muted)">الإضافي من البصمة لا يُصرف تلقائياً. أي تغيير في دليل البصمة يتطلب مراجعة جديدة.</p>
     <fieldset disabled={saving} className="biometric-review-controls surface-card flex flex-wrap items-end gap-3 p-4">
       <button type="button" className="btn-secondary" onClick={()=>changeDate(dayAfter(date,-1))}>اليوم السابق</button>
@@ -84,6 +100,7 @@ export default function BiometricOvertimeReview({ report } = {}) {
       <div className="biometric-review-controls mb-3 flex flex-wrap gap-2"><button type="button" className="btn-secondary" onClick={()=>setSelected((old)=>[...new Set([...old,...visible.filter((r)=>!r.locked).map((r)=>r.worker.id)])])}>اختيار الكل</button>
       <button type="button" className="btn-primary" disabled={!selectedVisible.length} onClick={()=>decide(selectedVisible,'approved')}>موافقة على المحددين</button>
       <button type="button" className="btn-secondary" disabled={!selectedVisible.length} onClick={()=>decide(selectedVisible,'rejected')}>رفض المحددين</button>
+      <button type="button" className="btn-secondary" disabled={!selectedVisible.some(canTransfer)} onClick={()=>transfer(selectedVisible)}>تحويل المحددين إلى يوم إضافي كامل</button>
       <button type="button" className="btn-secondary" onClick={()=>setSelected([])}>إلغاء الاختيار</button></div>
       <div className="overflow-x-auto"><table className="w-full border-collapse text-sm"><thead><tr>{['اختيار','العامل','الكود',...(report ? ['رقم البصمة'] : []),'الفريق','وقت الدخول','وقت الخروج','الإضافي المحسوب من البصمة',...(report ? ['ملاحظات'] : []),'الحالة','القرار'].map((h)=><th key={h} className={`border p-2 text-start ${['اختيار','القرار'].includes(h)?'biometric-review-controls':''}`}>{h}</th>)}</tr></thead><tbody>
       {visible.map((r)=><tr key={r.worker.id}><td className="biometric-review-controls border p-2"><input type="checkbox" aria-label={r.worker.full_name} disabled={r.locked} checked={selected.includes(r.worker.id)} onChange={()=>setSelected((old)=>old.includes(r.worker.id)?old.filter((id)=>id!==r.worker.id):[...old,r.worker.id])} /></td>
@@ -98,7 +115,7 @@ export default function BiometricOvertimeReview({ report } = {}) {
           value={adjustments[r.worker.id]?.note || ''} onChange={e=>setAdjustments(old=>({...old,[r.worker.id]:{duration:hours(r.approvedMinutes),...old[r.worker.id],note:e.target.value}}))} />
       </td>{report && <td className="border p-2">{r.display.note}</td>}
       <td className="border p-2">{r.stale ? 'يحتاج مراجعة من جديد' : labels[r.status] || '—'}{r.stale&&<small className="block text-amber-700">تغير دليل البصمة — يلزم إعادة المراجعة</small>}{r.locked&&r.status!=='unavailable'&&<small className="block">فترة الرواتب مقفلة</small>}</td>
-      <td className="biometric-review-controls border p-2">{r.status!=='unavailable'&&<div className="flex gap-2"><button type="button" className="btn-primary" disabled={r.locked} onClick={()=>decide([r],'approved')}>موافقة</button><button type="button" className="btn-secondary" disabled={r.locked} onClick={()=>decide([r],'rejected')}>رفض</button></div>}</td></tr>)}
+      <td className="biometric-review-controls border p-2">{r.status!=='unavailable'&&<div className="flex flex-wrap gap-2"><button type="button" className="btn-primary" disabled={r.locked} onClick={()=>decide([r],'approved')}>موافقة</button><button type="button" className="btn-secondary" disabled={r.locked} onClick={()=>decide([r],'rejected')}>رفض</button>{canTransfer(r)&&<button type="button" className="btn-secondary text-xs" onClick={()=>transfer([r])}>تحويل إلى يوم إضافي كامل</button>}</div>}</td></tr>)}
       {!visible.length&&<tr><td colSpan={report ? 11 : 9} className="p-4 text-center">لا يوجد وقت إضافي مطابق للبحث</td></tr>}</tbody></table></div>
     </fieldset>}
   </section>
