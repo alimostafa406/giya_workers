@@ -1,3 +1,4 @@
+import {applyWeeklyNetCorrection} from './weeklyNetCorrection.js'
 import {applyWeeklyRecovery} from './payrollRecovery.js'
 import { calculatePayrollLine, weeklyDates } from './payrollCalculations.js'
 import { isNormalPayrollWorkerOnDate, isWeeklyPayrollEligibleWorker, weeklyPayrollPeriodWorkers } from './weeklyPayrollEligibility.js'
@@ -26,7 +27,7 @@ export function calculateWeeklyPayoutLine(data, monday, worker) {
     baseAmount: 0, attendanceWage: 0, holidayAmount: 0,
     monthlySalary: 0, dailyValue: 0, absenceDeduction: 0, halfDayDeduction: 0,
     finalAmount: Math.round((effective.transportAmount + effective.overtimeAmount) * 100) / 100 } : effective
-  return applyWeeklyRecovery(applyWeeklySundayPay(applyExtraDayPremium(applyWeeklyLateDeductions(payout, data.latenessReviews || []), data.extraDayReviews || []),data,monday),data.payrollRecoveries||[],monday)
+  return applyWeeklyNetCorrection(applyWeeklyRecovery(applyWeeklySundayPay(applyExtraDayPremium(applyWeeklyLateDeductions(payout, data.latenessReviews || []), data.extraDayReviews || []),data,monday),data.payrollRecoveries||[],monday),data.weeklyNetCorrections||[],monday)
 }
 
 export function weeklyPayoutLines(data, monday) {
@@ -54,7 +55,7 @@ export function assertWeeklyPayoutDraftReady(stored, calculated) {
   for (const line of calculated) {
     const old = stored.find((s) => String(s.worker_id) === String(line.worker.id))
     const snapshot = old?.attendance_summary_snapshot || {}
-    if (line.extraDayConflict || line.missingRateBlocker || line.unresolvedDays > 0 || !line.currency) throw new Error(`Weekly payout is unresolved: ${line.worker.full_name}`)
+    if (line.weeklyNetCorrectionBlocked || line.extraDayConflict || line.missingRateBlocker || line.unresolvedDays > 0 || !line.currency) throw new Error(`Weekly payout is unresolved: ${line.worker.full_name}`)
     if (!old || snapshot.weekly_payout_source_version !== 3
       || Number(old.calculation_snapshot?.evening_overtime_minutes) !== Number(line.eveningOvertimeMinutes)
       || Number(old.overtime_hours) !== Number(line.overtimeHours)
@@ -90,6 +91,6 @@ export function assertWeeklyPayoutSnapshotComplete(stored) {
         || !Number.isFinite(Number(line.compensation_snapshot.daily_transport_allowance))
         || Number(line.transport_amount) !== Math.round(Number(line.calculation_snapshot?.transport_days) * Number(line.compensation_snapshot.daily_transport_allowance) * 100) / 100))
       || (ordinaryMinutes > 0 && (rate == null || rate === '' || !Number.isFinite(Number(rate)) || Number(rate) < 0))
-      || (summary.monthly_overtime_only && (Number(line.base_amount) !== 0 || Number(line.transport_amount) < 0 || !Number.isFinite(Number(line.transport_amount)) || Number(line.holiday_amount) !== 0 || Number(line.final_amount) !== Math.round((Number(line.transport_amount) + Number(line.overtime_amount) + Number(line.calculation_snapshot?.extra_day_amount || 0) + Number(line.calculation_snapshot?.sunday_carry_amount || 0) - Number(line.calculation_snapshot?.late_deduction || 0) - Number(line.calculation_snapshot?.recovery_amount || 0)) * 100) / 100))
+      || (summary.monthly_overtime_only && (Number(line.base_amount) !== 0 || Number(line.transport_amount) < 0 || !Number.isFinite(Number(line.transport_amount)) || Number(line.holiday_amount) !== 0 || Number(line.final_amount) !== Math.round((Number(line.transport_amount) + Number(line.overtime_amount) + Number(line.calculation_snapshot?.extra_day_amount || 0) + Number(line.calculation_snapshot?.weekly_net_correction_amount || 0) + Number(line.calculation_snapshot?.sunday_carry_amount || 0) - Number(line.calculation_snapshot?.late_deduction || 0) - Number(line.calculation_snapshot?.recovery_amount || 0)) * 100) / 100))
   })) throw new Error('Weekly payout snapshot is incomplete. Reopen Reviewed payroll as Draft and refresh before finalizing.')
 }

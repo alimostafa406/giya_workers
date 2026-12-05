@@ -24,7 +24,7 @@ export default function WeeklyPayrollTotalsRow({ lines, dayCount }) {
     <td className="px-2 py-3 text-center" data-total="overtime-amount">{money('overtimePay')}</td>
     <td data-total="double-overtime">{footer.currencies.map(currency=><DoubleOvertime key={currency} days={lines.filter(line=>(line.currency || line.term?.currency_code || 'CDF')===currency).reduce((sum,line)=>sum+(Number(line.extraDays)||0),0)} amount={footer.byCurrency[currency].extraDayAmount} currency={currency} />)}</td>
     <td className="px-2 py-3 text-center" data-total="transport">{money('transport')}</td>
-    {lines.some(l=>l.recoveryAmount>0)&&<td data-total="recovery">{footer.currencies.map(currency=><span key={currency} dir="ltr">{formatPayrollMoney(lines.filter(l=>(l.currency||l.term?.currency_code||'CDF')===currency).reduce((s,l)=>s+Number(l.recoveryAmount||0),0),{currency,paymentType:'weekly'})}</span>)}</td>}
+    {lines.some(l=>l.recoveryAmount>0||l.weeklyNetCorrectionAmount)&&<td data-total="recovery">{footer.currencies.map(currency=><span key={currency} dir="ltr">{formatPayrollMoney(lines.filter(l=>(l.currency||l.term?.currency_code||'CDF')===currency).reduce((s,l)=>s+Number(l.weeklyNetCorrectionAmount||0)-Number(l.recoveryAmount||0),0),{currency,paymentType:'weekly'})}</span>)}</td>}
     <td className="px-2 py-3 text-center" data-total="payable">{money('payrollTotal')}</td>
   </tr></tfoot>
 }

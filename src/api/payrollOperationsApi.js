@@ -79,7 +79,7 @@ const readPayrollOperationsData = async (attendanceParams = {}) => {
         team_name: worker?.team_name || '-', staff_classification: worker?.staff_classification || 'normal', date: row.attendance_date }
     }) }
   }) : getAttendanceRequest(attendanceParams)
-  const [workersResult, attendanceResult, rulesResult, holidaysResult, runsResult, linesResult, adjustmentsResult, sundayResult, weeklyOvertimeOverrides, outsideWorkMovements, overtimeContext, latenessReviews, populationResult, recoveryResult] = await Promise.all([
+  const [workersResult, attendanceResult, rulesResult, holidaysResult, runsResult, linesResult, adjustmentsResult, sundayResult, weeklyOvertimeOverrides, outsideWorkMovements, overtimeContext, latenessReviews, populationResult, recoveryResult, netCorrectionResult] = await Promise.all([
     workersRead, attendanceRead,
     client.from('payroll_rule_set').select('*').eq('is_active', true).order('effective_from', { ascending: false }).limit(1).maybeSingle(),
     attendanceParams.date_from && attendanceParams.date_to
@@ -97,7 +97,9 @@ const readPayrollOperationsData = async (attendanceParams = {}) => {
       ? client.rpc('admin_get_weekly_payroll_population', { p_start: attendanceParams.date_from, p_end: attendanceParams.date_to })
       : Promise.resolve({ data: [], error: null }),
     attendanceParams.date_from && new Date(attendanceParams.date_from+'T12:00:00Z').getUTCDay()===1 ? client.rpc('admin_get_payroll_recoveries',{p_week: attendanceParams.date_from}) : Promise.resolve({data:[],error:null}),
+    attendanceParams.date_from && new Date(attendanceParams.date_from+'T12:00:00Z').getUTCDay()===1 ? client.rpc('admin_get_weekly_net_corrections',{p_week:attendanceParams.date_from}) : Promise.resolve({data:[],error:null}),
   ])
+  if (netCorrectionResult.error) throw netCorrectionResult.error
   if (rulesResult.error) throw rulesResult.error
   if (holidaysResult.error) throw holidaysResult.error
   if (runsResult.error) throw runsResult.error
@@ -106,7 +108,7 @@ const readPayrollOperationsData = async (attendanceParams = {}) => {
   if (populationResult.error) throw populationResult.error
   if (recoveryResult.error) throw recoveryResult.error
   const { biometricOvertimeReviews, extraDayReviews } = overtimeContext
-  return { payrollRecoveries: recoveryResult.data || [], workers: workersResult.data, attendance: attendanceResult.data, rules: rulesResult.data, holidays: holidaysResult.data || [], runs: runsResult.data || [], payrollLines: linesResult.data || [], payrollAdjustments: adjustmentsResult.data || [], sundayPayments: sundayResult.data, sundayPaymentsAvailable: sundayResult.available, weeklyOvertimeOverrides, outsideWorkMovements, biometricOvertimeReviews, latenessReviews, extraDayReviews, weeklyPayrollPopulation: populationResult.data || [] }
+  return { weeklyNetCorrections: netCorrectionResult.data || [], payrollRecoveries: recoveryResult.data || [], workers: workersResult.data, attendance: attendanceResult.data, rules: rulesResult.data, holidays: holidaysResult.data || [], runs: runsResult.data || [], payrollLines: linesResult.data || [], payrollAdjustments: adjustmentsResult.data || [], sundayPayments: sundayResult.data, sundayPaymentsAvailable: sundayResult.available, weeklyOvertimeOverrides, outsideWorkMovements, biometricOvertimeReviews, latenessReviews, extraDayReviews, weeklyPayrollPopulation: populationResult.data || [] }
 }
 
 // Coalesce overlapping mounts/refreshes only while the read is running. Never
@@ -142,7 +144,7 @@ export const payrollDraftLinePayload = (runId, line, periodStart, periodEnd, due
     check_out_event_timestamp: detail.row?.biometric_sync_metadata?.check_out_event_timestamp || null,
     review_approved_check_out_at: detail.row?.review_approved_check_out_at || null,
   })) },
-  calculation_snapshot: { ...(line.monthlySalaryOnly ? {monthly_salary_mode:'monthly_base_salary_v1',monthly_salary_source:line.monthlySalarySource,monthly_medical_days:line.medicalDays,monthly_outside_days:line.outsideDays} : {}), recovery_amount: line.recoveryAmount || 0, recovery_allocations: line.recoveryAllocations || [], ...(line.manualOvertimeOnly && line.sundayPayments?.length?{sunday_carry_amount:line.sundayCarryAmount}:{}), extra_day_amount: line.extraDayAmount || 0, extra_days: line.extraDays || 0, late_deduction: line.lateDeduction || 0, late_before_amount: Math.round((line.finalAmount + Number(line.lateDeduction || 0)) * 100) / 100, daily_value: line.dailyValue, attendance_wage: line.attendanceWage, absence_deduction: line.absenceDeduction, half_day_deduction: line.halfDayDeduction, transport_days: line.transportDays, morning_overtime_minutes: line.morningOvertimeMinutes || 0, evening_overtime_minutes: line.eveningOvertimeMinutes || 0, overtime_hourly_rate: line.overtimeRate ?? null, overtime_pay: line.overtimeAmount || 0, unresolved_configuration: { daily_rate: line.term?.daily_rate == null, monthly_salary: line.paymentType === 'monthly' && line.term?.monthly_salary == null, transport: line.term?.daily_transport_allowance == null, overtime_rate: Number(line.eveningOvertimeMinutes || 0) > 0 && line.term?.overtime_rate_per_hour == null }, adjustment_summary: line.adjustmentSummary || {}, final_amount: line.finalAmount },
+  calculation_snapshot: { weekly_net_canonical_value: line.canonicalWeeklyNet ?? (line.finalAmount-Number(line.weeklyNetCorrectionAmount||0)), weekly_net_correction_amount: line.weeklyNetCorrectionAmount || 0, ...(line.monthlySalaryOnly ? {monthly_salary_mode:'monthly_base_salary_v1',monthly_salary_source:line.monthlySalarySource,monthly_medical_days:line.medicalDays,monthly_outside_days:line.outsideDays} : {}), recovery_amount: line.recoveryAmount || 0, recovery_allocations: line.recoveryAllocations || [], ...(line.manualOvertimeOnly && line.sundayPayments?.length?{sunday_carry_amount:line.sundayCarryAmount}:{}), extra_day_amount: line.extraDayAmount || 0, extra_days: line.extraDays || 0, late_deduction: line.lateDeduction || 0, late_before_amount: Math.round((line.finalAmount + Number(line.lateDeduction || 0)) * 100) / 100, daily_value: line.dailyValue, attendance_wage: line.attendanceWage, absence_deduction: line.absenceDeduction, half_day_deduction: line.halfDayDeduction, transport_days: line.transportDays, morning_overtime_minutes: line.morningOvertimeMinutes || 0, evening_overtime_minutes: line.eveningOvertimeMinutes || 0, overtime_hourly_rate: line.overtimeRate ?? null, overtime_pay: line.overtimeAmount || 0, unresolved_configuration: { daily_rate: line.term?.daily_rate == null, monthly_salary: line.paymentType === 'monthly' && line.term?.monthly_salary == null, transport: line.term?.daily_transport_allowance == null, overtime_rate: Number(line.eveningOvertimeMinutes || 0) > 0 && line.term?.overtime_rate_per_hour == null }, adjustment_summary: line.adjustmentSummary || {}, final_amount: line.finalAmount },
   present_days: line.presentDays, half_days: line.halfDays, absent_days: line.absentDays, base_amount: line.baseAmount, transport_amount: line.transportAmount,
   overtime_hours: line.overtimeHours, overtime_amount: line.overtimeAmount, holiday_amount: line.holidayAmount,
   // A Draft line is recalculable, but its persisted snapshot must still include
@@ -151,11 +153,11 @@ export const payrollDraftLinePayload = (runId, line, periodStart, periodEnd, due
   bonus_amount: line.bonusAmount || 0,
   deduction_amount: line.deductionAmount || 0,
   advance_amount: line.advanceAmount || 0,
-  manual_adjustment_amount: line.manualAdjustmentAmount || 0,
+  manual_adjustment_amount: Number(line.manualAdjustmentAmount || 0) + Number(line.weeklyNetCorrectionAmount || 0),
   final_amount: line.finalAmount,
 })
 
-export const persistPayrollDraftRequest = async ({ paymentType, periodStart = null, periodEnd = null, dueDate, currency, ruleSetId, lines }) => {
+export const persistPayrollDraftRequest = async ({ paymentType, periodStart = null, periodEnd = null, dueDate, currency, ruleSetId, lines, preserveOtherLines = false }) => {
   const eligibleLines = payrollDraftEligibleLines(paymentType, lines, periodEnd)
   assertPayrollLineCurrencies(eligibleLines)
   const client = getSupabaseClient()
@@ -198,7 +200,7 @@ export const persistPayrollDraftRequest = async ({ paymentType, periodStart = nu
   })
   const { data: savedLines, error: lineError } = await client.from('payroll_line').upsert(payload, { onConflict: 'payroll_run_id,worker_id' }).select('id,worker_id')
   if (lineError) throw lineError
-  const removableStaleLineIds = removableStaleWeeklyPayrollLineIds(existingLines, eligibleLines, adjustmentsByLineId)
+  const removableStaleLineIds = preserveOtherLines ? [] : removableStaleWeeklyPayrollLineIds(existingLines, eligibleLines, adjustmentsByLineId)
   if (removableStaleLineIds.length) {
     const { error: staleLineError } = await client.from('payroll_line').delete().in('id', removableStaleLineIds)
     if (staleLineError) throw staleLineError
@@ -348,4 +350,10 @@ export const setWeeklyPayrollRunStatusRequest = async ({ runId, nextStatus }) =>
     .single()
   if (error) throw error
   return data
+}
+
+export async function saveWeeklyNetCorrection({lineId,amount,reason,version,expectedNet}) {
+ const {data,error}=await getSupabaseClient().rpc('admin_set_weekly_net_correction',{p_line:lineId,p_amount:amount,p_reason:reason,p_version:version,p_expected_net:expectedNet})
+ if(error) throw error
+ return data
 }

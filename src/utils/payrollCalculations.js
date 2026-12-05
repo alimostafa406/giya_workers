@@ -200,7 +200,9 @@ export const applyPayrollAdjustments = (line, adjustments = []) => {
     finalAmount,
     recoveryAmount: 0,
   }
-  return line.recoveryContext ? applyWeeklyRecovery(adjusted,line.recoveryContext.entries,line.recoveryContext.week) : adjusted
+  const recovered = line.recoveryContext ? applyWeeklyRecovery(adjusted,line.recoveryContext.entries,line.recoveryContext.week) : adjusted
+  const net = money(recovered.finalAmount + Number(line.weeklyNetCorrectionAmount || 0))
+  return {...recovered, canonicalWeeklyNet:recovered.finalAmount, weeklyNetCorrectionBlocked:net<0, finalAmount:Math.max(0,net)}
 }
 
 export const attachSundayEntitlements = (line, sundayPayments = [], settlementDue = line.cycle?.due || '') => {

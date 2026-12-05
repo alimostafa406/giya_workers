@@ -1,3 +1,5 @@
+import WeeklyNetCorrectionEditor from './WeeklyNetCorrectionEditor'
+import {saveWeeklyNetCorrection} from '../../api/payrollOperationsApi'
 import { currentPayrollCompensation } from '../../utils/payrollSettings'
 import PayrollRecoveryLedger from './PayrollRecoveryLedger'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -40,6 +42,7 @@ const numeric = (value) => Math.round((Number(value) || 0) * 100) / 100
 export default function PayrollOperations() {
   const selectedPrintRef = useRef(null), allTeamsPrintRef = useRef(null)
   const { t, language, direction } = useTranslation()
+  const [netEdit,setNetEdit]=useState(null)
   const [data, setData] = useState(null); const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [monday, setMonday] = useState(mondayFor()); const [saving, setSaving] = useState(false); const [message, setMessage] = useState(''); const [selectedTeamId, setSelectedTeamId] = useState(''); const [workerSearch, setWorkerSearch] = useState(''); const [editingWorkerId, setEditingWorkerId] = useState(''); const [editingAttendance, setEditingAttendance] = useState(null); const [savingAttendance, setSavingAttendance] = useState(false); const [savingSheetWorkerId, setSavingSheetWorkerId] = useState(''); const [runActionSaving, setRunActionSaving] = useState(false); const [reviewErrors, setReviewErrors] = useState([])
   const load = async (weekStart = monday) => { setLoading(true); try { const result = await getPayrollOperationsDataRequest({ date_from: weekStart, date_to: weeklyDates(weekStart).at(-1), paginate: true }); setData(result); setError(''); return result } catch (e) { setError(getErrorMessage(e)); return null } finally { setLoading(false) } }
   useEffect(() => { load(monday) }, [monday])
@@ -74,7 +77,7 @@ export default function PayrollOperations() {
       missingRateBlocker: Number(calculation.evening_overtime_minutes || 0) > 0 && stored.compensation_snapshot?.overtime_rate_per_hour == null,
       sundayCarryAmount: Number(calculation.sunday_carry_amount || 0), extraDayAmount: Number(calculation.extra_day_amount || 0), extraDays: Number(calculation.extra_days || 0), extraDayPremiums: summary.extra_day_premiums || [],
       lateDeduction: Number(calculation.late_deduction || 0), latenessDeductions: summary.lateness_deductions || [],
-      recoveryAmount: Number(calculation.recovery_amount || 0), recoveryAllocations: calculation.recovery_allocations || [],
+      weeklyNetCorrectionAmount: Number(calculation.weekly_net_correction_amount || 0), recoveryAmount: Number(calculation.recovery_amount || 0), recoveryAllocations: calculation.recovery_allocations || [],
       term: stored.compensation_snapshot || {},
       rules: stored.rule_snapshot || {},
       paymentType: stored.payment_type_snapshot,
@@ -142,6 +145,23 @@ export default function PayrollOperations() {
     if (kind === 'excel') exportPayrollExcel({ ...config, filename: `${config.filename}.xlsx` })
   }
   const saveDraft = async () => { if (!data?.rules || (weeklyRun && weeklyRun.status !== 'draft')) return; setSaving(true); setError(''); setMessage(''); try { const saturday = weeklyDates(monday).at(-1); await persistPayrollDraftRequest({ paymentType: 'weekly', periodStart: monday, periodEnd: saturday, dueDate: saturday, currency: 'CDF', ruleSetId: data.rules.id, lines: weeklyLinesFor(data, monday) }); await load(); setMessage(t('payroll.draftSaved')) } catch (e) { setError(getErrorMessage(e)) } finally { setSaving(false) } }
+  const saveNetCorrection = async (amount,reason) => {
+    const fresh=await load(monday)
+    if(!fresh) throw new Error('Reload payroll first')
+    const current=weeklyLinesFor(fresh,monday).find(l=>String(l.worker.id)===String(netEdit.worker.id))
+    if(!current || current.finalAmount!==netEdit.finalAmount) throw new Error('Payroll changed; reopen correction')
+    if(current.weeklyNetCorrectionBlocked && amount===0) {
+      const existing=fresh.payrollLines.find(l=>String(l.worker_id)===String(current.worker.id)&&l.attendance_period_start===monday)
+      if(!existing) throw new Error('Saved correction line missing')
+      await saveWeeklyNetCorrection({lineId:existing.id,amount:0,reason,version:current.weeklyNetCorrectionVersion||0,expectedNet:Number(existing.final_amount)})
+      await load(monday);return
+    }
+    const run=await persistPayrollDraftRequest({paymentType:'weekly',periodStart:monday,periodEnd:saturday,dueDate:saturday,currency:current.currency,ruleSetId:fresh.rules.id,lines:[current],preserveOtherLines:true})
+    const saved=await getPayrollOperationsDataRequest({date_from:monday,date_to:saturday,paginate:true})
+    const row=saved.payrollLines.find(l=>l.payroll_run_id===run.id&&String(l.worker_id)===String(current.worker.id))
+    await saveWeeklyNetCorrection({lineId:row.id,amount,reason,version:current.weeklyNetCorrectionVersion||0,expectedNet:Number(row.final_amount)})
+    await load(monday)
+  }
   const saveInlineOvertime = async (line, minutes) => {
     if (weeklyRun && weeklyRun.status !== 'draft') throw new Error('Payroll is locked')
     await saveWeeklyOvertime({ week: monday, entries: [{ worker_id: line.worker.id, minutes, expected_version: line.weeklyManualOverrideVersion || 0 }] })
@@ -372,8 +392,9 @@ export default function PayrollOperations() {
     {!selectedTeam ? <div className="mb-3 flex flex-wrap justify-end gap-2"><button type="button" className="btn-primary px-3 py-2" disabled={loading || !teamGroups.length} onClick={printEveryTeam}>{t('payroll.printAllTeams')}</button>{exportButtons(exportAllTeams)}</div> : null}
     <div className="mb-4"><WeeklyPayrollTeamSummary groups={teamGroups} selectedTeamId={selectedTeamId} onSelectTeam={(id) => { setSelectedTeamId(id); setEditingWorkerId('') }} /></div>
     {(reviewErrors.length || weekValidationErrors.length) ? <div className="mb-3 rounded bg-amber-50 p-3 text-amber-900"><p className="font-bold">{t('payroll.reviewValidationFailed')}</p><ul className="mt-2 list-inside list-disc text-sm">{(reviewErrors.length ? reviewErrors : weekValidationErrors).map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
-    {selectedTeam ? <div data-weekly-team-review ref={selectedPrintRef}><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><button className="btn-secondary" onClick={() => { setSelectedTeamId(''); setEditingWorkerId('') }}>{t('payroll.back')}</button>{exportButtons(exportTeam)}</div><div className="mb-3 grid gap-2 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-3"><p><strong>{t('common.team')}:</strong> {selectedTeam.name}</p><p><strong>{t('payroll.workers')}:</strong> {selectedTeam.lines.length}</p><p className="font-extrabold"><strong>{t('payroll.teamTotal')}:</strong> {amountDue(selectedTeam.amountDueByCurrency)}</p></div><WeeklyPayrollSheet lines={selectedTeam.lines} dates={weeklyDates(monday)} onEdit={setEditingWorkerId} editable={!weeklyRun || weeklyRun.status === 'draft'} onSaveOvertime={saveInlineOvertime} /></div> : <p className="py-3 text-center text-sm font-bold text-(--muted)">{loading ? t('common.loading') : t('payroll.choosePayrollTeam')}</p>}
+    {selectedTeam ? <div data-weekly-team-review ref={selectedPrintRef}><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><button className="btn-secondary" onClick={() => { setSelectedTeamId(''); setEditingWorkerId('') }}>{t('payroll.back')}</button>{exportButtons(exportTeam)}</div><div className="mb-3 grid gap-2 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-3"><p><strong>{t('common.team')}:</strong> {selectedTeam.name}</p><p><strong>{t('payroll.workers')}:</strong> {selectedTeam.lines.length}</p><p className="font-extrabold"><strong>{t('payroll.teamTotal')}:</strong> {amountDue(selectedTeam.amountDueByCurrency)}</p></div><WeeklyPayrollSheet lines={selectedTeam.lines} dates={weeklyDates(monday)} onEdit={setEditingWorkerId} editable={!weeklyRun || weeklyRun.status === 'draft'} onSaveOvertime={saveInlineOvertime} onCorrectNet={setNetEdit} /></div> : <p className="py-3 text-center text-sm font-bold text-(--muted)">{loading ? t('common.loading') : t('payroll.choosePayrollTeam')}</p>}
     {!selectedTeam && <div hidden aria-hidden="true" ref={allTeamsPrintRef} data-payroll-all-teams-print-source>{teamGroups.map(group=><div key={group.id} data-payroll-print-team={group.id}><WeeklyPayrollSheet lines={group.lines} dates={weeklyDates(monday)} onEdit={()=>{}} editable={!weeklyRun || weeklyRun.status === 'draft'} /></div>)}</div>}
+    {netEdit&&<WeeklyNetCorrectionEditor line={netEdit} week={monday} onSave={saveNetCorrection} onClose={()=>setNetEdit(null)}/> }
     <WeeklyPayrollWorkerEditPanel line={editingLine} dates={weeklyDates(monday)} hasDraft={Boolean(draftRun)} saving={Boolean(savingSheetWorkerId)} onClose={() => setEditingWorkerId('')} onSave={saveSheetEdit} onMarkSundayPaid={markSundayPaid} onCorrectPaidSunday={correctPaidSunday} />
     <AttendanceEditModal row={editingAttendance} isOpen={Boolean(editingAttendance)} isSaving={savingAttendance} onClose={() => setEditingAttendance(null)} onSave={saveAttendanceCorrection} />
   </section>

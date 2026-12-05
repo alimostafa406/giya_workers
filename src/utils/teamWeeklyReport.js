@@ -14,7 +14,8 @@ export const reportTotals = (lines) => lines.reduce((total, line) => {
   total.workers += 1; total.workDays += line.workDays; total.absentDays += line.absentDays; total.minutes += line.minutes
   const key = line.currency || 'UNCONFIGURED'
   const amounts = total.currencies[key] ||= { basePay: 0, overtimeAmount: 0, transportAmount: 0, lateDeduction: 0, finalAmount: 0 }
-  for (const field of Object.keys(amounts).filter(key=>key!=='extraDayAmount'&&key!=='recoveryAmount')) amounts[field] = amounts[field] == null || line[field] == null ? null : round(amounts[field] + line[field])
+  for (const field of Object.keys(amounts).filter(key=>key!=='extraDayAmount'&&key!=='recoveryAmount'&&key!=='weeklyNetCorrectionAmount')) amounts[field] = amounts[field] == null || line[field] == null ? null : round(amounts[field] + line[field])
+  if(line.weeklyNetCorrectionAmount || amounts.weeklyNetCorrectionAmount!=null) amounts.weeklyNetCorrectionAmount=round((amounts.weeklyNetCorrectionAmount||0)+Number(line.weeklyNetCorrectionAmount||0))
   if(line.recoveryAmount || amounts.recoveryAmount!=null) amounts.recoveryAmount=round((amounts.recoveryAmount||0)+Number(line.recoveryAmount||0))
   if(line.extraDays) total.extraDays=(total.extraDays||0)+line.extraDays
   if(line.extraDayAmount || amounts.extraDayAmount != null) amounts.extraDayAmount=round((amounts.extraDayAmount||0)+Number(line.extraDayAmount||0))
@@ -44,22 +45,23 @@ export function teamWeeklyReport(data, monday) {
     const overtime = calculateWeeklyOvertimePay({ eveningOvertimeMinutes: minutes, overtimeHourlyRate: s.compensation_snapshot?.overtime_rate_per_hour,manualExceptionDays:manualExceptionDays(s.attendance_summary_snapshot?.payable_overtime_days) })
     const monthlyOvertimeOnly = s.payment_type_snapshot === 'monthly'
     const extraDayAmount=Number(s.calculation_snapshot?.extra_day_amount || 0), extraDays=Number(s.calculation_snapshot?.extra_days || 0)
+    const weeklyNetCorrectionAmount=Number(s.calculation_snapshot?.weekly_net_correction_amount || 0)
     const recoveryAmount = Number(s.calculation_snapshot?.recovery_amount || 0)
     const lateDeduction = Number(s.calculation_snapshot?.late_deduction || 0)
     const transportAmount = Number(s.transport_amount || 0)
     const sundayCarryAmount=Number(s.calculation_snapshot?.sunday_carry_amount || 0)
-    const basePay = monthlyOvertimeOnly ? 0 : round(Number(s.final_amount) - Number(s.overtime_amount || 0) - transportAmount + lateDeduction + recoveryAmount - extraDayAmount - sundayCarryAmount)
+    const basePay = monthlyOvertimeOnly ? 0 : round(Number(s.final_amount) - Number(s.overtime_amount || 0) - transportAmount + lateDeduction + recoveryAmount - extraDayAmount - sundayCarryAmount - weeklyNetCorrectionAmount)
     const overtimeAmount = overtime.missingRateBlocker ? null : s.attendance_summary_snapshot?.payable_overtime_source_version === 2 ? Number(s.overtime_amount || 0) : overtime.overtimePay ?? 0
     return {
       worker: { ...(data.workers || []).find((w) => String(w.id) === String(s.worker_id)), ...s.attendance_summary_snapshot?.worker_identity_snapshot, id: s.worker_id, full_name: s.worker_name_snapshot, payment_type: s.payment_type_snapshot },
       currency: s.currency_code_snapshot, workDays: Number(s.present_days) + Number(s.half_days) * Number(s.rule_snapshot?.half_day_multiplier ?? .5),
-      absentDays: Number(s.absent_days), minutes, overtimeAmount, transportAmount, lateDeduction, recoveryAmount, extraDayAmount, extraDays, basePay, monthlyOvertimeOnly,
+      absentDays: Number(s.absent_days), minutes, overtimeAmount, transportAmount, lateDeduction, recoveryAmount, weeklyNetCorrectionAmount, extraDayAmount, extraDays, basePay, monthlyOvertimeOnly,
       details: s.attendance_summary_snapshot?.days || [],
       weeklyManualOverrideMinutes: s.attendance_summary_snapshot?.weekly_manual_overtime_override_minutes ?? null,
       payableOvertimeDays: s.attendance_summary_snapshot?.payable_overtime_days
         || (s.attendance_summary_snapshot?.manual_overtime_source_version === 1
           ? (s.attendance_summary_snapshot.days || []).map(day => ({ date: day.date, source: 'daily_manual', minutes: manualReportMinutes(day) })) : []),
-      finalAmount: overtimeAmount == null ? null : round(basePay + transportAmount + overtimeAmount + extraDayAmount - lateDeduction - recoveryAmount), unresolved: overtime.missingRateBlocker,
+      finalAmount: overtimeAmount == null ? null : round(basePay + transportAmount + overtimeAmount + extraDayAmount - lateDeduction - recoveryAmount + weeklyNetCorrectionAmount), unresolved: overtime.missingRateBlocker,
     }
   }) : periodWorkers.filter((worker) => isWeeklyPayrollEligibleWorker(worker, end)).map((worker) => {
     const line = calculateWeeklyPayoutLine(data, monday, worker)
@@ -72,14 +74,15 @@ export function teamWeeklyReport(data, monday) {
     const configured = line.term?.daily_rate != null && line.term.daily_rate !== '' && line.term?.daily_transport_allowance != null && line.currency
     const extraDayAmount=line.extraDayAmount||0, extraDays=line.extraDays||0, sundayCarryAmount=line.sundayCarryAmount||0
     const lateDeduction = line.lateDeduction || 0
+    const weeklyNetCorrectionAmount=Number(adjusted.weeklyNetCorrectionAmount || 0)
     const recoveryAmount = adjusted.recoveryAmount || 0
     const transportAmount = adjusted.transportAmount
-    const basePay = configured ? round(adjusted.finalAmount - adjusted.overtimeAmount - transportAmount + lateDeduction + recoveryAmount - extraDayAmount - sundayCarryAmount) : null
+    const basePay = configured ? round(adjusted.finalAmount - adjusted.overtimeAmount - transportAmount + lateDeduction + recoveryAmount - extraDayAmount - sundayCarryAmount - weeklyNetCorrectionAmount) : null
     const overtimeAmount = overtime.missingRateBlocker ? null : overtime.overtimePay ?? 0
     return { worker, currency: line.currency, workDays: line.presentDays + line.halfDays * Number(data.rules?.half_day_multiplier ?? .5),
-      absentDays: line.absentDays, minutes, basePay, overtimeAmount, transportAmount, lateDeduction, recoveryAmount, extraDayAmount, extraDays, details: line.details,
+      absentDays: line.absentDays, minutes, basePay, overtimeAmount, transportAmount, lateDeduction, recoveryAmount, weeklyNetCorrectionAmount, extraDayAmount, extraDays, details: line.details,
       weeklyManualOverrideMinutes: line.weeklyManualOverrideMinutes, payableOvertimeDays: line.payableOvertimeDays,
-      finalAmount: basePay == null || overtimeAmount == null ? null : round(basePay + transportAmount + overtimeAmount + extraDayAmount - lateDeduction - recoveryAmount),
+      finalAmount: basePay == null || overtimeAmount == null ? null : round(basePay + transportAmount + overtimeAmount + extraDayAmount - lateDeduction - recoveryAmount + weeklyNetCorrectionAmount),
       unresolved: line.extraDayConflict || !configured || overtime.missingRateBlocker || line.unresolvedDays > 0 }
   })
   // Monthly salary/cycle/deductions are deliberately never evaluated here.
@@ -92,6 +95,7 @@ export function teamWeeklyReport(data, monday) {
     // Legacy locked weeks retain their old OT-only supplement behavior. New
     // transport is never added retrospectively to a frozen payroll population.
     const extraDayAmount=locked?0:effective.extraDayAmount||0, extraDays=locked?0:effective.extraDays||0
+    const weeklyNetCorrectionAmount=locked?0:Number(effective.weeklyNetCorrectionAmount || 0)
     const recoveryAmount = locked ? 0 : effective.recoveryAmount || 0
     const lateDeduction = locked ? 0 : effective.lateDeduction || 0
     const transportAmount = locked ? 0 : effective.transportAmount
@@ -101,8 +105,8 @@ export function teamWeeklyReport(data, monday) {
       workDays: attendanceLine.presentDays + attendanceLine.halfDays * Number(data.rules?.half_day_multiplier ?? .5),
       absentDays: attendanceLine.absentDays, minutes: effective.eveningOvertimeMinutes, details: attendanceLine.details,
       weeklyManualOverrideMinutes: effective.weeklyManualOverrideMinutes, payableOvertimeDays: effective.payableOvertimeDays,
-      basePay: 0, overtimeAmount, transportAmount, lateDeduction, recoveryAmount, extraDayAmount, extraDays,
-      finalAmount: overtimeAmount == null || (transportAmount > 0 && !term.currency_code) ? null : round(transportAmount + overtimeAmount + extraDayAmount - lateDeduction - recoveryAmount),
+      basePay: 0, overtimeAmount, transportAmount, lateDeduction, recoveryAmount, weeklyNetCorrectionAmount, extraDayAmount, extraDays,
+      finalAmount: overtimeAmount == null || (transportAmount > 0 && !term.currency_code) ? null : round(transportAmount + overtimeAmount + extraDayAmount - lateDeduction - recoveryAmount + weeklyNetCorrectionAmount),
       unresolved: effective.extraDayConflict || effective.missingRateBlocker || (!term.currency_code && (transportAmount > 0 || effective.eveningOvertimeMinutes > 0)) }
   // Do not add new zero-value population to old locked payroll snapshots.
   }).filter((line) => !locked || line.minutes > 0 || line.transportAmount > 0)

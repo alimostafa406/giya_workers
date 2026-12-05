@@ -7,7 +7,7 @@ export const weeklyPayrollTeamSummary = (groups = []) => {
     group.lines.forEach((line) => {
       const currency = line.currency || line.term?.currency_code || 'CDF'; currencies.add(currency)
       const current = byCurrency[currency] || { workDayPay: 0, transport: 0, overtime: 0, doubleOvertime: 0, recovery: 0, total: 0 }
-      current.workDayPay += amount(line.attendanceWage); current.transport += amount(line.transportAmount); current.overtime += amount(line.overtimeAmount); current.doubleOvertime += amount(line.extraDayAmount); current.recovery += amount(line.recoveryAmount);
+      current.workDayPay += amount(line.attendanceWage); current.transport += amount(line.transportAmount); current.overtime += amount(line.overtimeAmount); current.doubleOvertime += amount(line.extraDayAmount); current.recovery += amount(line.weeklyNetCorrectionAmount)-amount(line.recoveryAmount);
       // This summary excludes the separate Sunday ledger; payout lines stay intact.
       current.total += weeklySummaryNet(line); byCurrency[currency] = current
     })
