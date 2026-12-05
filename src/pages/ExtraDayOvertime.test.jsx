@@ -135,3 +135,14 @@ it.skipIf(!process.env.DOUBLE_OT_APPROVED_AUDIT)('real 19 approved workers are h
  expect(m.decide).not.toHaveBeenCalled()
  expect(JSON.stringify(approved)).toBe(before)
 })
+
+it('distinguishes manual source and blocks zero wage approval but allows rejection',async()=>{
+ const a=row('A');a.source.rule={session_settings:{mode:'manual_biometric_transfer',end:'17:30',tolerance:0}};a.source.daily_wage=0
+ m.reviews.mockResolvedValue([a,row('B')]);render(<ExtraDayOvertime />);await chooseTeam()
+ expect(screen.queryByText('17:30:00')).toBeNull()
+ expect(screen.getAllByText('محول يدويًا من الإضافي').length).toBeGreaterThan(0)
+ expect(screen.getByText('تأهل تلقائي — تجاوز منتصف الليل')).toBeTruthy()
+ expect(screen.getByText('إعداد أجر اليوم غير مكتمل')).toBeTruthy()
+ expect(screen.getAllByRole('button',{name:'موافقة',exact:true})[0].disabled).toBe(true)
+ expect(screen.getAllByRole('button',{name:'رفض',exact:true})[0].disabled).toBe(false)
+})
