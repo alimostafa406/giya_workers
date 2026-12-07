@@ -19,6 +19,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 import requests
+from attendance_calendar_coverage import CalendarCoverage, missing_calendar_dates
 from morning_report_completion import cutoff_pass, complete_cutoff_run, tracked, versions, rpc
 
 from hikvision_attendance_sync import (
@@ -309,6 +310,62 @@ class AttendanceAgent:
             # block or alter the established attendance workflow.
             self.logger.error('Biometric monitoring event persistence failed: %s: %s', type(error).__name__, error)
             return []
+
+    def schedule_calendar_backfill(self) -> None:
+        """One bounded observation job; never pause current-day attendance/heartbeats."""
+        running = getattr(self, '_calendar_backfill_thread', None)
+        if self.dry_run or (running and running.is_alive()):
+            return
+        if time_module.monotonic() - getattr(self, '_last_calendar_backfill', -1800) < 1800:
+            return
+        def recover():
+            try:
+                self.recover_calendar_observations()
+            except Exception as error:
+                self.logger.warning('Calendar backfill job failed: %s', type(error).__name__)
+            finally:
+                self._last_calendar_backfill = time_module.monotonic()
+        self._calendar_backfill_thread = threading.Thread(target=recover, name='calendar-evidence-backfill', daemon=True)
+        self._calendar_backfill_thread.start()
+
+    def recover_calendar_observations(self) -> bool:
+        """Backfill evidence only; Sunday classification remains in canonical SQL.
+
+        Never invent absences or bypass normal workday/manual-attendance gates.
+        Incomplete reads/writes are not coverage and are retried on later cycles.
+        """
+        now = local_now()
+        self._last_calendar_backfill = time_module.monotonic()
+        if self.dry_run:
+            return True
+        devices = [device.device_id for device in configured_devices()]
+        if not devices:
+            return False
+        safe_id = ''.join(c for c in self.agent_id if c.isalnum() or c in '_-')[:64]
+        coverage = CalendarCoverage(Path(__file__).resolve().parent / 'logs' / ('calendar-coverage-' + safe_id + '.json'), devices)
+        days = missing_calendar_dates(now, coverage.read(), positive_int_env('HIKVISION_AGENT_CALENDAR_BACKFILL_DAYS', 7), close_time=NIGHT_END)
+        self.client = self.client or SupabaseReadClient(RequestDiagnostics(False))
+        complete = True
+        for day in days:
+            try:
+                resolution = load_resolution_data(self.client, day, for_apply=False)
+                tail_end = NIGHT_END if day.isoweekday() != 7 and any(is_night_worker(w) for w in resolution.get('workers', {}).values()) else time(2)
+                events, reads = hikvision_events_with_devices(day, RequestDiagnostics(False), include_next_day_tail=True, next_day_tail_end=tail_end)
+                if set(reads) != set(devices) or any(reads[d].get('state') != 'complete' for d in devices):
+                    self.logger.warning('Calendar evidence backfill incomplete: date=%s', day)
+                    complete = False
+                    continue
+                expected = resolved_biometric_event_rows(events, resolution, day)
+                persisted = self.persist_observed_biometric_events(events, resolution, day)
+                if len(persisted) != len(expected):
+                    complete = False
+                    continue
+                coverage.complete(day, now, len(persisted))
+                self.logger.info('Calendar evidence backfill complete: date=%s events=%s', day, len(persisted))
+            except (RuntimeError, requests.RequestException, ValueError, OSError) as error:
+                complete = False
+                self.logger.warning('Calendar evidence backfill failed: date=%s error=%s', day, type(error).__name__)
+        return complete
 
     def reconcile_impacted_previous_workdays(
         self,
@@ -604,6 +661,7 @@ class AttendanceAgent:
             if not self.sync_users():
                 error = 'Hikvision user synchronization failed.'
         if run_attendance:
+            self.schedule_calendar_backfill()
             attendance_ok, attendance_error = self.process_today_attendance()
             error = error or attendance_error
         if error:
@@ -806,6 +864,9 @@ def run_startup_recovery(agent: AttendanceAgent, heartbeat_interval: int) -> boo
         agent.logger.exception('Initial Attendance Agent heartbeat failed; continuing: %s', agent.last_error)
 
     try:
+        backfill = getattr(agent, 'schedule_calendar_backfill', None)
+        if callable(backfill):
+            backfill()
         recovery_ok, recovery_error = finalize_previous_workday_before_current_collection(
             agent, heartbeat_interval,
         )
