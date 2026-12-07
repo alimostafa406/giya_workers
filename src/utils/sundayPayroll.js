@@ -1,3 +1,4 @@
+import {isSpecialStaffWorker} from './workerTeamEligibility'
 import { currentBusinessDate, monthlyDailyValue, sundayBefore } from './payrollCalculations'
 import { applyManualWeeklyOvertime } from './weeklyManualOvertime'
 import { weeklyPayrollOvertimeForDetail } from './weeklyPayrollOvertime'
@@ -51,8 +52,13 @@ export function sundayReportRows(data, date, today = currentBusinessDate()) {
     const displayOvertimeMinutes=canonicalCandidate?.approved_evidence_valid&&canonicalCandidate.approved_evidence?.approved_first_punch
       ?canonicalCandidate.approvedMinutes:candidateMinutes||overtimeMinutes
     const netAmount=payment?.payment_status==='cancelled'?0:amount==null||overtimeAmount==null?null:Math.round((amount+transportAmount+overtimeAmount)*100)/100
-    return [{worker,attendance,payment,present,evidence,punchCount,outsideEvidence,conflict,currency,daily,amount,transportAmount,missingSundayPay,fixedMonthly,netAmount,overtimeMinutes,overtimeAmount,candidateMinutes,displayOvertimeMinutes,overtimeReviewStatus,
-      multiplier,canConfirm:present && !confirmed && daily!=null && Boolean(currency)}]
+    const foreign=isSpecialStaffWorker(worker)
+    const explicitPay=settings.custom===true && (settings.sunday_fixed_pay!=null || Number(settings.sunday_transport)>0)
+    const attendanceOnly=foreign&&!explicitPay&&!confirmed
+    const result={worker,attendance,payment,present,evidence,punchCount,outsideEvidence,conflict,currency,daily,amount,transportAmount,missingSundayPay,fixedMonthly,netAmount,overtimeMinutes,overtimeAmount,candidateMinutes,displayOvertimeMinutes,overtimeReviewStatus,
+      multiplier,canConfirm:present && !confirmed && daily!=null && Boolean(currency)}
+    return [{...result,foreign,attendanceOnly,...(attendanceOnly?{amount:null,transportAmount:null,missingSundayPay:false,canConfirm:false,netAmount:overtimeMinutes>0?overtimeAmount:null}:{})}]
+
   })
 }
 
@@ -62,13 +68,14 @@ export function sundayReportTotals(rows){
   if(row.present)totals.present++
   if(row.punchCount===1)totals.onePunch++
   if(row.punchCount>=2)totals.twoPunch++
+  if(row.attendanceOnly && !(row.overtimeMinutes>0))continue
   totals.overtimeMinutes+=row.overtimeMinutes||0
   const currency=row.currency||'UNCONFIGURED'
   totals.overtimeMinutesByCurrency[currency]=(totals.overtimeMinutesByCurrency[currency]||0)+(Number(row.overtimeMinutes)||0)
   totals.currencyCounts[currency]=(totals.currencyCounts[currency]||0)+1
   const known=value=>value!=null&&Number.isFinite(Number(value))?Number(value):0
   const base=known(row.amount),transport=known(row.transportAmount),overtime=known(row.overtimeAmount)
-  if(row.amount==null||row.overtimeAmount===null||currency==='UNCONFIGURED')totals.incompleteWorkers++
+  if(!row.attendanceOnly && (row.amount==null||row.overtimeAmount===null||currency==='UNCONFIGURED'))totals.incompleteWorkers++
   // Missing configuration must not erase other workers' known payable amounts.
   // This is a report subtotal, never a replacement worker payroll calculation.
   const net=row.netAmount==null?base+transport+overtime:known(row.netAmount)
