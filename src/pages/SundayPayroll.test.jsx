@@ -5,7 +5,7 @@ import {cleanup,fireEvent,render,screen,within,waitFor} from '@testing-library/r
 import {LanguageProvider} from '../i18n/LanguageContext'
 import SundayPayroll from './SundayPayroll'
 import WeeklyPayrollSheet from '../components/Payroll/WeeklyPayrollSheet'
-import {payrollRenderedPrintCss} from '../utils/printRenderedPayroll'
+import {sundayPayrollPrintCss} from '../utils/sundayPayrollPrint'
 import {readFileSync} from 'node:fs'
 import {sundayReportRows,sundayReportTotals} from '../utils/sundayPayroll'
 import {formatPayrollMoney} from '../utils/payrollCurrency'
@@ -273,7 +273,7 @@ it.each(['ar','en','fr'])('prints only filtered team rows with all counts, total
  const popup={document:{write:vi.fn(),close:vi.fn()},print:vi.fn()};vi.spyOn(window,'open').mockReturnValue(popup)
  fireEvent.click(screen.getByRole('button',{name:({ar:'طباعة تقرير الأحد',fr:'Imprimer le dimanche',en:'Print Sunday report'})[language]}));expect(popup.print).toHaveBeenCalledOnce()
  const html=popup.document.write.mock.calls[0][0],doc=new DOMParser().parseFromString(html,'text/html')
- expect(html).toContain(payrollRenderedPrintCss)
+ expect(html).toContain(sundayPayrollPrintCss)
  expect(doc.querySelectorAll('.sunday-team')).toHaveLength(1);expect(doc.querySelector('.sunday-team thead').querySelectorAll('th')).toHaveLength(8);expect(doc.querySelector('.sunday-team tfoot')).not.toBeNull();expect(doc.querySelector('.sunday-grand')).not.toBeNull();expect(doc.body.textContent).not.toContain('One punch');expect(doc.body.textContent).toContain('40,000');expect(doc.querySelector('button')).toBeNull();expect(html).toContain('A4 landscape');expect(doc.documentElement.dir).toBe(language==='ar'?'rtl':'ltr')
  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'no match'}});expect(view.container.querySelectorAll('.sunday-team')).toHaveLength(0)
 })

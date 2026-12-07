@@ -6,7 +6,7 @@ import {currentBusinessDate} from '../utils/payrollCalculations'
 import {formatPayrollMoney} from '../utils/payrollCurrency'
 import {isSundayDate,latestSunday,sundayReportRows,sundayReportTotals,sundayTeamGroups,sundayTotalCurrencies} from '../utils/sundayPayroll'
 import {finishPayrollPrint} from '../utils/teamReportPrintLayout'
-import {payrollRenderedPrintCss} from '../utils/printRenderedPayroll'
+import {sundayPayrollPrintCss,cloneSundayPayrollReport} from '../utils/sundayPayrollPrint'
 import PayrollSheetFrame,{PayrollWorkerIdentity,payrollSheetClasses as sheet} from '../components/Payroll/PayrollSheetFrame'
 import {biometricReviewRows,formatBiometricOvertimeDuration} from '../utils/biometricOvertimeReview'
 import {saveSundayEvidence} from '../api/biometricOvertimeReviewApi'
@@ -78,10 +78,8 @@ export default function SundayPayroll(){
   }catch(e){setError(getErrorMessage(e));return false}finally{setSaving(false)}
  }
  const print=()=>{const popup=window.open('','_blank');if(!popup)return
-  const content=report.current.cloneNode(true);content.querySelectorAll('button').forEach(n=>n.replaceWith(...n.childNodes))
-  content.querySelectorAll('[data-inline-print]').forEach(n=>n.replaceWith(document.createTextNode(n.getAttribute('data-inline-print'))))
-  content.querySelectorAll('table').forEach(table=>{table.removeAttribute('class');table.querySelectorAll('[class]').forEach(node=>node.removeAttribute('class'))})
-  popup.document.write(`<!doctype html><html lang="${language}" dir="${direction}"><head><meta charset="utf-8"><title>${l.title}</title><style>${payrollRenderedPrintCss}\n.sunday-report{display:block}.sunday-team,.sunday-grand{margin:0;padding:0}.sunday-team header{margin-bottom:2mm}.sunday-team .overflow-x-auto{overflow:visible}.surface-card{border:0;box-shadow:none}</style></head><body>${content.outerHTML}</body></html>`)
+  const content=cloneSundayPayrollReport(report.current)
+  popup.document.write(`<!doctype html><html lang="${language}" dir="${direction}"><head><meta charset="utf-8"><title>${l.title}</title><style>${sundayPayrollPrintCss}</style></head><body>${content.outerHTML}</body></html>`)
   popup.document.close();finishPayrollPrint(popup)
  }
  return <section lang={language} dir={direction} className="space-y-4 sunday-payroll">
@@ -95,7 +93,7 @@ export default function SundayPayroll(){
   </div>
   {loading&&<p role="status">{l.loading}</p>}{error&&<p role="alert">{error}</p>}
   <div ref={report} className="team-report-all sunday-report">
-   <header className="team-report-header sunday-report-heading"><h2>{l.title}</h2><p>{l.date}: <bdi dir="ltr">{date}</bdi></p><p>{l.note}</p></header>
+   <header className="team-report-header sunday-report-heading"><h2>{({ar:'تقرير أجور الأحد',en:'Sunday payroll report',fr:'Rapport de paie du dimanche'})[language]}</h2><p>{l.date}: <bdi dir="ltr">{date}</bdi></p><p>{l.note}</p></header>
    {groups.map(group=><article className="team space-y-3 sunday-team" key={group.id} data-team={group.id}>
     <header className="mb-3 rounded-xl bg-slate-50 p-4 text-sm"><h2 className="font-extrabold">{group.name||l.unknown}</h2></header>
     <PayrollSheetFrame variant="sunday"><colgroup>{widths.map((width,i)=><col key={i} style={{width:`${width}%`}}/>)}</colgroup>
