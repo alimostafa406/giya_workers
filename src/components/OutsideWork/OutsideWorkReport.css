@@ -56,3 +56,9 @@
   .outside-work-print thead { display: table-header-group; }
   .outside-work-print tr { break-inside: avoid; }
 }
+
+@media print {
+  .outside-work-print .outside-report-non-sunday { margin: 2mm 0; break-inside: avoid; }
+  .outside-work-print .outside-report-non-sunday h3 { font-size: 10pt; font-weight: 700; margin: 0; }
+  .outside-work-print .outside-report-non-sunday .outside-report-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 1mm 0; }
+}

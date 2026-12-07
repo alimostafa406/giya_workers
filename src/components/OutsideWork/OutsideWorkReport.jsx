@@ -61,6 +61,16 @@ function ReportDetails({ report, workersById, language, l, print = false, showWo
   </section>)
 }
 
+// One report structure and the same calculated objects for screen and print.
+function ReportBody({ report, nonSundaySummary, type, dateFiltered, workersById, language, l, print = false }) {
+  return <>
+    {nonSundaySummary && <NonSundaySummary report={nonSundaySummary} l={l} language={language} />}
+    {!dateFiltered && <Summary report={report} type={type} l={l} />}
+    {report.rows.length ? <ReportDetails report={report} workersById={workersById} language={language} l={l} print={print} showWorkers={dateFiltered} /> : !print && <p className="outside-work-empty">{l.empty}</p>}
+    {dateFiltered && <Summary report={report} type={type} l={l} dateFiltered />}
+  </>
+}
+
 export default function OutsideWorkReport({ workers, teams, biometricIds }) {
   const { language } = useTranslation()
   const l = { ...(outsideWorkReportLabels[language] || outsideWorkReportLabels.en), ...(outsideWorkDateFilterLabels[language] || outsideWorkDateFilterLabels.en) }
@@ -129,16 +139,13 @@ export default function OutsideWorkReport({ workers, teams, biometricIds }) {
     {type === 'worker' && <div className="outside-report-worker-filter"><label className="outside-report-selector">{l.search}<input aria-label={l.search} value={search} onChange={event => setSearch(event.target.value)} /></label>
       <label className="outside-report-selector">{l.chooseWorker}<select aria-label={l.chooseWorker} value={selected} onChange={event => setSelected(event.target.value)}><option value="">{l.chooseWorker}</option>{selected && <option value={selected}>{selectedName || selected}</option>}{workerOptions.slice(0, 50).map(worker => <option key={worker.id} value={worker.id}>{worker.full_name} · {worker.employee_code || '—'} · {biometricIds.get(worker.id) || '—'}</option>)}</select></label></div>}
     {!valid ? <p role="alert">{l.invalid}</p> : loading ? <p role="status">{l.loading}</p> : error ? <div role="alert">{error} <button type="button" onClick={() => setRetry(n => n + 1)}>{l.retry}</button></div> : !ready ? <p className="outside-work-empty">{l.selection}</p> : <>
-      {!dateFiltered && <Summary report={report} type={type} l={l} />}
-      {report.rows.length ? <ReportDetails report={report} workersById={workersById} language={language} l={l} showWorkers={dateFiltered} /> : <p className="outside-work-empty">{l.empty}</p>}
-      {dateFiltered && <Summary report={report} type={type} l={l} dateFiltered />}
-      {nonSundaySummary && <NonSundaySummary report={nonSundaySummary} l={l} language={language} />}
+      <ReportBody report={report} nonSundaySummary={nonSundaySummary} type={type} dateFiltered={dateFiltered} workersById={workersById} language={language} l={l} />
     </>}
     <section className="outside-work-print" aria-hidden="true">
-      {ready && <><h1>{l.title}</h1><h2>{l[type]}{selectedName ? ` — ${selectedName}` : ''}</h2><p><Period from={from} to={to} language={language} /></p>
+      {ready && <><h1>{l.title}</h1><p><Period from={from} to={to} language={language} /></p><h2>{l[type]}{selectedName ? ` — ${selectedName}` : ''}</h2>
         <p>{l.status}: {l[status]}</p><p>{l.generated}: {new Intl.DateTimeFormat(language, { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Kinshasa' }).format(generated)}</p>
         <p>{l.dayFilter}: {specificDates.length ? specificDates.join(', ') : dayFilter === 'sundays' ? l.sundays : l.allDays}</p>
-        {!dateFiltered && <Summary report={report} type={type} l={l} />}<ReportDetails report={report} workersById={workersById} language={language} l={l} print showWorkers={dateFiltered} />{dateFiltered && <Summary report={report} type={type} l={l} dateFiltered />}</>}
+        <ReportBody report={report} nonSundaySummary={nonSundaySummary} type={type} dateFiltered={dateFiltered} workersById={workersById} language={language} l={l} print /></>}
     </section>
   </section>
 }
