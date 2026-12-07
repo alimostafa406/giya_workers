@@ -280,3 +280,25 @@ it.each(['ar','en','fr'])('prints only filtered team rows with all counts, total
 it('rejects a non-Sunday without requesting/replacing the selected date',async()=>{
  api.load.mockResolvedValue(fixture());const view=mount();await screen.findByText('One punch');const input=view.container.querySelector('input[type=date]');fireEvent.change(input,{target:{value:'2026-08-24'}});expect(input.value).toBe(date);expect(api.load).toHaveBeenCalledTimes(1)
 })
+
+it('excludes canonical foreign staff from screen, exact search, print and counts',async()=>{
+ const data=fixture(),foreign={...data.workers[1],id:'foreign',full_name:'Foreign fixture',employee_code:'FOREIGN-EXACT',staff_classification:'special_staff',team_id:null,team_name:null}
+ data.workers.push(foreign);data.sunday_evidence.push({worker_id:'foreign',eligible:true,punch_count:2,display_check_in:'08:00:00',display_check_out:'14:00:00'})
+ const before=JSON.stringify(data);api.load.mockResolvedValue(data)
+ const view=mount('en');await screen.findByText('Valid two')
+ expect(view.container.querySelector('[data-worker="foreign"]')).toBeNull()
+ const popup={document:{write:vi.fn(),close:vi.fn()},print:vi.fn()};vi.spyOn(window,'open').mockReturnValue(popup)
+ const printButton=[...view.container.querySelectorAll('button')].find(b=>/Print Sunday/.test(b.textContent))
+ expect(printButton).toBeTruthy();fireEvent.click(printButton)
+ expect(popup.document.write.mock.calls[0][0]).not.toContain('Foreign fixture')
+ expect(popup.document.write.mock.calls[0][0]).not.toContain('FOREIGN-EXACT')
+ const search=view.container.querySelector('input[placeholder]')
+ expect(search).toBeTruthy()
+ for(const value of ['Foreign fixture','FOREIGN-EXACT']){
+  fireEvent.change(search,{target:{value}})
+  expect(view.container.querySelectorAll('[data-worker]')).toHaveLength(0)
+ }
+ fireEvent.change(search,{target:{value:''}})
+ expect(view.container.querySelectorAll('[data-worker]')).toHaveLength(3)
+ expect(JSON.stringify(data)).toBe(before)
+})

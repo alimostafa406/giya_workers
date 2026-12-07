@@ -13,7 +13,9 @@ export function latestSunday(today = currentBusinessDate()) {
 }
 export function sundayReportRows(data, date, today = currentBusinessDate()) {
   if (!isSundayDate(date) || data?.date !== date) return []
-  return (data.workers || []).flatMap(worker => {
+  // One visibility boundary for screen, search, team/grand totals and print.
+  // Stored worker, attendance, evidence and payment records are never changed.
+  return (data.workers || []).filter(worker => !isSpecialStaffWorker(worker)).flatMap(worker => {
     const attendance=(data.attendance || []).find(a=>a.worker_id===worker.id && a.attendance_date===date)
     const payment=(data.payments || []).find(p=>p.worker_id===worker.id && p.work_date===date)
     const decision=attendance?.biometric_sync_metadata?.supervisor_morning_review?.choice
