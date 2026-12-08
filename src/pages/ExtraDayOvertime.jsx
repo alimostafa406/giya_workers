@@ -13,7 +13,7 @@ const localTime=value=>{
 const evidenceDate=value=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Kinshasa',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value))
 const attendanceLabels={present:'حاضر',late:'متأخر',half_day:'½',absent:'غائب'}
 const key=r=>`${r.worker_id}|${r.work_date}`
-const manualTransfer=r=>(r.review?.rule_snapshot?.session_settings?.mode||r.source.rule?.session_settings?.mode)==='manual_biometric_transfer'
+const manualTransfer=r=>r.source_type==='manual_transfer_from_biometric_ot'||(r.review?.rule_snapshot?.session_settings?.mode||r.source.rule?.session_settings?.mode)==='manual_biometric_transfer'
 const validWage=r=>!r.source.configuration_error&&Number.isFinite(Number(r.source.daily_wage))&&Number(r.source.daily_wage)>0&&Boolean(r.source.currency?.trim())
 const actionable=r=>!r.locked&&['pending','stale'].includes(r.status)
 export default function ExtraDayOvertime() {
@@ -58,7 +58,7 @@ export default function ExtraDayOvertime() {
     <fieldset disabled={saving} className="surface-card flex flex-wrap items-end gap-3 p-3">
       <label>التاريخ<input className="input-base" type="date" max={today} value={date} onChange={e=>change(setDate,e.target.value)} /></label>
       <label>الفريق<select className="input-base" value={team} onChange={e=>change(setTeam,e.target.value)}><option value="">اختر الفريق</option>{teams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-      <p className="text-sm">التأهل للمراجعة عند الخروج بعد 23:30:00 حصرًا بتوقيت كينشاسا ضمن نافذة يوم العمل. الدفع بعد الموافقة: أجر يوم كامل، وليس ساعات إضافية.</p>
+      <p className="text-sm">التأهل التلقائي للمراجعة عند الخروج بعد 23:30:00 حصرًا بتوقيت كينشاسا ضمن نافذة يوم العمل. التحويل اليدوي من الإضافي مستقل ولا يشترط وقت خروج أو حدًا أدنى للمدة. الدفع بعد الموافقة: أجر يوم كامل، وليس ساعات إضافية.</p>
       <label>نهاية العمل الخاص<input className="input-base" type="text" dir="ltr" inputMode="numeric" placeholder="HH:mm:ss" pattern="([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]" maxLength={8} value={end} readOnly /></label>
       <label>سماح النهاية بالدقائق<input className="input-base" type="number" min="0" max="1440" step="1" value={tolerance} readOnly /></label>
       <label>الحالة<select className="input-base" value={status} onChange={e=>{setStatus(e.target.value);setSelected([])}}>{Object.entries(labels).map(([value,label])=><option key={value} value={value}>{label}</option>)}<option value="all">الكل</option></select></label>

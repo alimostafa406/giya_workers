@@ -40,5 +40,8 @@ export function fullExtraDayLabel(line,date,language='ar') {
     en:{approved:'extra day',pending:'extra day pending approval'},
     fr:{approved:'jour supplémentaire',pending:'jour supplémentaire en attente d’approbation'},
   }
+  if(status==='pending'&&day?.full_extra_day_source_type==='manual_transfer_from_biometric_ot') {
+    return ({ar:'يوم إضافي محول يدويًا — بانتظار الموافقة',en:'manually transferred extra day — pending approval',fr:'jour supplémentaire transféré manuellement — en attente d’approbation'})[language]||'manually transferred extra day — pending approval'
+  }
   return (labels[language]||labels.en)[status]||''
 }

@@ -10,7 +10,7 @@ vi.mock('../i18n/LanguageContext',()=>({useTranslation:()=>({language:'ar'})}))
 globalThis.React=React
 afterEach(cleanup)
 const date='2026-12-01',week='2026-11-30'
-const worker={id:'w',full_name:'Worker',is_active:true,payment_type:'weekly',team_name:'Team',payroll_compensation:{daily_rate:20000,currency_code:'CDF',overtime_rate_per_hour:2500,daily_transport_allowance:0}}
+const worker={id:'w',full_name:'Worker',is_active:true,payment_type:'weekly',team_id:'t',team_name:'Team',payroll_compensation:{daily_rate:20000,currency_code:'CDF',overtime_rate_per_hour:2500,daily_transport_allowance:0}}
 const attendance={id:'a',worker_id:'w',attendance_date:date,status:'present',attendance_source:'biometric',check_in:'08:00',check_out:'00:33:56',canonical_final_checkout_at:'2026-12-02T00:33:56+01:00'}
 it.each(['pending','approved','rejected','stale'])('uses canonical %s status without adding hourly/full-day pay twice',status=>{
  const review={worker_id:'w',work_date:date,status,source:{qualified:true,fingerprint:'fp'},review:{source_fingerprint:'fp'},payroll_source:status==='approved'?{date,amount:20000,currency:'CDF',extra_days:1}:null}

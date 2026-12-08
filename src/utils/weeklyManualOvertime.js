@@ -43,6 +43,7 @@ export function applyManualWeeklyOvertime(line, override, movements = [], biomet
   for(const day of payableOvertimeDays){
     const review=extraDayReviews.find(r=>String(r.worker_id)===String(line.worker.id)&&r.work_date===day.date&&(!r.manual_exception||Number(r.manual_exception.extra_days)>0))
     const biometric=biometricReviews.find(r=>String(r.worker?.id)===String(line.worker.id)&&r.attendance?.attendance_date===day.date)
+    day.full_extra_day_source_type=review?.source_type||(review?.manual_exception?'manual_exception':review?.source?.manual_transfer||review?.review?.rule_snapshot?.session_settings?.mode==='manual_biometric_transfer'?'manual_transfer_from_biometric_ot':biometric?.full_extra_day_source_type||'automatic_after_2330')
     day.full_extra_day_status=approvedDates.has(day.date)?'approved'
       :review?.source?.qualified===false?'ineligible'
       :review?.status||biometric?.full_extra_day_review_status||(biometric?.midnight_double_ot?'pending':null)
