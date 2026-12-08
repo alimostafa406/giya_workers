@@ -29,7 +29,6 @@ export default function WeeklyPayrollWorkerEditPanel({ line, dates, hasDraft, sa
   const [effectiveFrom, setEffectiveFrom] = useState(localIsoDate())
   const [monthlySalaryEdited, setMonthlySalaryEdited] = useState(false)
   const [monthlyCycleEdited, setMonthlyCycleEdited] = useState(false)
-  const [sundayWorked, setSundayWorked] = useState(false)
 
   useEffect(() => {
     const settingsTerm = currentPayrollCompensation(line?.worker, localIsoDate()) || {}
@@ -50,7 +49,6 @@ export default function WeeklyPayrollWorkerEditPanel({ line, dates, hasDraft, sa
     setOvertimeRate(settingsTerm.overtime_rate_per_hour ?? '')
     setOvertimeStartTime(settingsTerm.overtime_start_time || '')
     setEffectiveFrom(localIsoDate())
-    setSundayWorked(Boolean(line?.sundayPayment && line.sundayPayment.payment_status !== 'cancelled'))
   }, [initialStatuses, line])
 
   const locale = language === 'ar' ? 'ar' : language === 'fr' ? 'fr-FR' : 'en-US'
@@ -73,7 +71,7 @@ export default function WeeklyPayrollWorkerEditPanel({ line, dates, hasDraft, sa
     event.preventDefault()
     onSave(line, {
       statuses, checkIns, overtimeHours, transportAmount, adjustmentType, adjustmentAmount, reason,
-      sundayWorked, compensation: { paymentType, currencyCode, dailyRate, monthlySalary, monthlyCycleStart, monthlySalaryEdited, monthlyCycleEdited, dailyTransportAllowance, overtimeRate, overtimeStartTime, effectiveFrom },
+      compensation: { paymentType, currencyCode, dailyRate, monthlySalary, monthlyCycleStart, monthlySalaryEdited, monthlyCycleEdited, dailyTransportAllowance, overtimeRate, overtimeStartTime, effectiveFrom },
     })
   }
 
@@ -87,7 +85,6 @@ export default function WeeklyPayrollWorkerEditPanel({ line, dates, hasDraft, sa
         </div>
       </fieldset>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        <a className="btn-secondary" href={`/payroll/sunday?date=${line.sundayDate}`}>عمل يوم الأحد</a>
         {dates.map((date) => {
           const isFuture = line.details.find((detail) => detail.date === date)?.isFuture
           return <label key={date} className="text-sm font-bold"><span>{new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(new Date(`${date}T12:00:00`))}</span>{isFuture ? <span className="input-base mt-1 block text-(--muted)">—</span> : <><select className="input-base mt-1" value={statuses[date] || 'absent'} onChange={(event) => setStatuses((current) => ({ ...current, [date]: event.target.value }))}>{statusOptions.map(([value, label, disabled]) => <option key={value} value={value} disabled={disabled}>{label}</option>)}</select>{statuses[date] === 'half_day' || statuses[date] === 'late' ? <input className="input-base mt-1" type="time" required value={checkIns[date] || ''} onChange={(event) => setCheckIns((current) => ({ ...current, [date]: event.target.value }))} /> : null}</>}</label>

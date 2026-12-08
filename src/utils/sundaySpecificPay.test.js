@@ -26,10 +26,10 @@ it('incomplete Sunday does not receive automatic fixed pay or transport',()=>{
  const d=fixture();d.sunday_evidence[0].eligible=false
  expect(sundayReportRows(d,date)[0]).toMatchObject({amount:0,transportAmount:0,netAmount:0})
 })
-it('a saved Sunday ledger freezes base/transport and carries their sum to weekly payroll exactly once',()=>{
+it('a saved Sunday ledger freezes base/transport only in the dedicated Sunday workflow',()=>{
  const d=fixture();d.payments=[{id:'s',worker_id:'w',work_date:date,payment_status:'unpaid',currency_code:'CDF',daily_value:20000,multiplier:1,base_amount:20000,transport_amount:3000,amount:23000}]
  d.sunday_evidence[0].sunday_settings.sunday_fixed_pay=50000;d.sunday_evidence[0].sunday_settings.sunday_transport=9000
  expect(sundayReportRows(d,date)[0]).toMatchObject({amount:20000,transportAmount:3000,netAmount:23000})
  const line={worker:d.workers[0],currency:'CDF',finalAmount:0,bonusAmount:0};const carried=applyWeeklySundayPay(line,{sundayPayments:[d.payments[0],d.payments[0]]},'2026-11-30')
- expect(carried.finalAmount).toBe(23000);expect(applyWeeklySundayPay(carried,{sundayPayments:d.payments},'2026-11-30').finalAmount).toBe(23000)
+ expect(carried.finalAmount).toBe(0);expect(applyWeeklySundayPay(carried,{sundayPayments:d.payments},'2026-11-30').finalAmount).toBe(0)
 })

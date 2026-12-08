@@ -171,7 +171,6 @@ export default function Payroll() {
       <Link className="btn-secondary" to="/payroll/monthly-salary">المعاش الشهري</Link>
       <Link className="btn-secondary" to="/payroll/publication">{t('payroll.manageViewerPublication')}</Link>
       <Link className="btn-secondary" to="/payroll/compensation-review">{t('payroll.printCompensationReview')}</Link>
-      <Link className="btn-primary" to="/payroll/sunday">عمل يوم الأحد</Link>
     </div>
     <div className="mb-4 flex flex-wrap gap-2">
       <span className="btn-primary">{t('payroll.weeklyOperations')}</span>

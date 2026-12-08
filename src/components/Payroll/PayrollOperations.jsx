@@ -1,3 +1,4 @@
+import { weeklySnapshotMoney } from '../../utils/weeklySnapshotMoney'
 import WeeklyNetCorrectionEditor from './WeeklyNetCorrectionEditor'
 import {saveWeeklyNetCorrection} from '../../api/payrollOperationsApi'
 import { currentPayrollCompensation } from '../../utils/payrollSettings'
@@ -5,9 +6,9 @@ import PayrollRecoveryLedger from './PayrollRecoveryLedger'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getErrorMessage } from '../../api/axios'
 import { saveAttendanceManuallyRequest, updateAttendanceManuallyRequest } from '../../api/attendanceApi'
-import { cancelSundayWorkRequest, confirmSundayWorkRequest, createPayrollAdjustmentRequest, getPayrollOperationsDataRequest, markSundayPaymentPaidRequest, persistPayrollDraftRequest, reversePaidSundayPaymentRequest, setWeeklyPayrollRunStatusRequest } from '../../api/payrollOperationsApi'
+import { createPayrollAdjustmentRequest, getPayrollOperationsDataRequest, persistPayrollDraftRequest, setWeeklyPayrollRunStatusRequest } from '../../api/payrollOperationsApi'
 import { saveWorkerPayrollSettingsRequest } from '../../api/payrollSettingsApi'
-import { applyPayrollAdjustments, mondayFor, sundayBefore, totalLines, weeklyDates } from '../../utils/payrollCalculations'
+import { applyPayrollAdjustments, mondayFor, totalLines, weeklyDates } from '../../utils/payrollCalculations'
 import { exportPayrollExcel } from '../../utils/payrollExports'
 import { printRenderedPayrollTables } from '../../utils/printRenderedPayroll'
 import { formatPayrollMoney } from '../../utils/payrollCurrency'
@@ -29,13 +30,7 @@ import { unresolvedBiometricOvertime } from '../../utils/biometricOvertimeReview
 
 const money = (amount, currency) => formatPayrollMoney(amount, { currency, paymentType: 'weekly' })
 
-const weeklyLinesFor = (data, monday) => {
-  const sundayDate = sundayBefore(monday)
-  return weeklyPayoutLines(data, monday).map((line) => {
-      const sundayPayment = line.monthlyOvertimeOnly ? null : (data?.sundayPayments || []).find((payment) => String(payment.worker_id) === String(line.worker.id) && payment.work_date === sundayDate) || null
-      return { ...line, sundayDate, sundayPayment }
-    })
-}
+const weeklyLinesFor = (data, monday) => weeklyPayoutLines(data, monday)
 
 const numeric = (value) => Math.round((Number(value) || 0) * 100) / 100
 
@@ -75,7 +70,7 @@ export default function PayrollOperations() {
       payableOvertimeDays: summary.payable_overtime_days || [],
       monthlyOvertimeOnly: summary.monthly_overtime_only === true,
       missingRateBlocker: Number(calculation.evening_overtime_minutes || 0) > 0 && stored.compensation_snapshot?.overtime_rate_per_hour == null,
-      sundayCarryAmount: Number(calculation.sunday_carry_amount || 0), extraDayAmount: Number(calculation.extra_day_amount || 0), extraDays: Number(calculation.extra_days || 0), extraDayPremiums: summary.extra_day_premiums || [],
+      extraDayAmount: Number(calculation.extra_day_amount || 0), extraDays: Number(calculation.extra_days || 0), extraDayPremiums: summary.extra_day_premiums || [],
       lateDeduction: Number(calculation.late_deduction || 0), latenessDeductions: summary.lateness_deductions || [],
       weeklyNetCorrectionAmount: Number(calculation.weekly_net_correction_amount || 0), recoveryAmount: Number(calculation.recovery_amount || 0), recoveryAllocations: calculation.recovery_allocations || [],
       term: stored.compensation_snapshot || {},
@@ -83,7 +78,7 @@ export default function PayrollOperations() {
       paymentType: stored.payment_type_snapshot,
       currency: stored.currency_code_snapshot,
       presentDays: Number(stored.present_days || 0), halfDays: Number(stored.half_days || 0), absentDays: Number(stored.absent_days || 0), unresolvedDays: Number(summary.unresolved_days || 0),
-      attendanceWage: Number(calculation.attendance_wage ?? stored.base_amount ?? 0), baseAmount: Number(stored.base_amount || 0), transportAmount: Number(stored.transport_amount || 0), morningOvertimeMinutes: Number(calculation.morning_overtime_minutes || 0), eveningOvertimeMinutes: Number(calculation.evening_overtime_minutes || 0), overtimeHours: Number(stored.overtime_hours || 0), overtimeAmount: Number(stored.overtime_amount || 0), holidayAmount: Number(stored.holiday_amount || 0), sundayDate: sundayBefore(stored.attendance_period_start), sundayPayment: (data?.sundayPayments || []).find((payment) => String(payment.worker_id) === String(stored.worker_id) && payment.work_date === sundayBefore(stored.attendance_period_start)) || null, bonusAmount: Number(stored.bonus_amount || 0), deductionAmount: Number(stored.deduction_amount || 0), advanceAmount: Number(stored.advance_amount || 0), manualAdjustmentAmount: Number(stored.manual_adjustment_amount || 0), finalAmount: Number(stored.final_amount || 0),
+      attendanceWage: Number(calculation.attendance_wage ?? stored.base_amount ?? 0), baseAmount: Number(stored.base_amount || 0), transportAmount: Number(stored.transport_amount || 0), morningOvertimeMinutes: Number(calculation.morning_overtime_minutes || 0), eveningOvertimeMinutes: Number(calculation.evening_overtime_minutes || 0), overtimeHours: Number(stored.overtime_hours || 0), overtimeAmount: Number(stored.overtime_amount || 0), holidayAmount: Number(stored.holiday_amount || 0), bonusAmount: weeklySnapshotMoney(stored).bonusAmount, deductionAmount: Number(stored.deduction_amount || 0), advanceAmount: Number(stored.advance_amount || 0), manualAdjustmentAmount: Number(stored.manual_adjustment_amount || 0), finalAmount: weeklySnapshotMoney(stored).finalAmount,
       calculationSnapshotHasAdjustments: Object.prototype.hasOwnProperty.call(calculation, 'adjustment_summary'),
       details: (summary.days || []).map((detail) => ({
         ...detail,
@@ -120,7 +115,7 @@ export default function PayrollOperations() {
     return visibleTotals.length ? visibleTotals.map(([currency, amount]) => <span key={currency} className="block" dir="ltr">{money(amount, currency)}</span>) : '—'
   }
   const editingLine = selectedTeam?.lines.find((line) => String(line.worker.id) === String(editingWorkerId)) || null
-  const teamExportHeaders = [t('payroll.worker'), t('workers.employeeCode'), t('payroll.presentDays'), t('payroll.halfDays'), t('payroll.absentDays'), t('payroll.dailyRate'), t('payroll.attendanceWage'), t('payroll.transport'), t('payroll.overtimeHours'), t('payroll.overtimeAmount'), t('payroll.holidaySunday'), t('payroll.bonuses'), t('payroll.deductions'), t('payroll.advances'), t('payroll.otherAdjustments'), t('payroll.finalPay')]
+  const teamExportHeaders = [t('payroll.worker'), t('workers.employeeCode'), t('payroll.presentDays'), t('payroll.halfDays'), t('payroll.absentDays'), t('payroll.dailyRate'), t('payroll.attendanceWage'), t('payroll.transport'), t('payroll.overtimeHours'), t('payroll.overtimeAmount'), t('payroll.companyHoliday'), t('payroll.bonuses'), t('payroll.deductions'), t('payroll.advances'), t('payroll.otherAdjustments'), t('payroll.finalPay')]
   const teamExportRows = selectedTeam?.lines.map((line) => { const missingDailyRate = line.term?.daily_rate == null; const missingOvertimeRate = line.eveningOvertimeMinutes > 0 && line.term?.overtime_rate_per_hour == null; return [line.worker.full_name, line.worker.employee_code || '—', line.presentDays, line.halfDays, line.absentDays, missingDailyRate ? '—' : numeric(line.term?.daily_rate), missingDailyRate ? '—' : numeric(line.attendanceWage), line.term?.daily_transport_allowance == null ? '—' : numeric(line.transportAmount), numeric(line.overtimeHours), missingOvertimeRate ? '—' : numeric(line.overtimeAmount), numeric(line.holidayAmount), numeric(line.bonusAmount), numeric(line.deductionAmount), numeric(line.advanceAmount), numeric(line.manualAdjustmentAmount), numeric(line.finalAmount)] }) || []
   const teamExportTotals = selectedTeam ? [[t('payroll.finalTeamPayrollTotal'), '', selectedTeam.totals.presentDays, selectedTeam.totals.halfDays, selectedTeam.totals.absentDays, '', numeric(selectedTeam.totals.baseAmount), numeric(selectedTeam.totals.transportAmount), numeric(selectedTeam.totals.overtimeHours), numeric(selectedTeam.totals.overtimeAmount), numeric(selectedTeam.totals.holidayAmount), numeric(selectedTeam.totals.bonusAmount), numeric(selectedTeam.totals.deductionAmount), numeric(selectedTeam.totals.advanceAmount), numeric(selectedTeam.totals.manualAdjustmentAmount), numeric(selectedTeam.totals.finalAmount)]] : []
   const allTeamsHeaders = [t('common.team'), t('payroll.workers'), t('payroll.presentDays'), t('payroll.halfDays'), t('payroll.absentDays'), t('payroll.attendanceWage'), t('payroll.overtime'), t('payroll.finalTeamPayrollTotal')]
@@ -262,8 +257,6 @@ export default function PayrollOperations() {
       || String(compensation.dailyTransportAllowance ?? '') !== String(term.daily_transport_allowance ?? 0)
       || String(compensation.overtimeRate ?? '') !== String(term.overtime_rate_per_hour ?? '')
       || String(compensation.overtimeStartTime ?? '') !== String(term.overtime_start_time ?? '')
-    const sundayWasWorked = Boolean(line.sundayPayment && line.sundayPayment.payment_status !== 'cancelled')
-    const sundayChanged = Boolean(values.sundayWorked) !== sundayWasWorked
     const targetOvertimeHours = Number(values.overtimeHours)
     const targetTransportAmount = Number(values.transportAmount)
     const adjustmentAmount = Number(values.adjustmentAmount || 0)
@@ -279,7 +272,7 @@ export default function PayrollOperations() {
       ['transport_correction', transportDifference],
       [values.adjustmentType, adjustmentAmount],
     ].filter(([, amount]) => amount !== 0)
-    if (!changedDetails.length && !changes.length && !compensationChanged && !sundayChanged && !overtimeChanged) { setEditingWorkerId(''); return }
+    if (!changedDetails.length && !changes.length && !compensationChanged && !overtimeChanged) { setEditingWorkerId(''); return }
     if (changes.length && (!draftRun || !payrollLineByWorkerId.get(String(line.worker.id)))) { setError(t('payroll.adjustmentDraftRequired')); return }
     if (changes.length && !String(values.reason || '').trim()) { setError(t('payroll.adjustmentRequired')); return }
     setSavingSheetWorkerId(String(line.worker.id))
@@ -301,14 +294,6 @@ export default function PayrollOperations() {
           effective_from: compensation.effectiveFrom,
         })
       }
-      if (sundayChanged) {
-        if (values.sundayWorked) await confirmSundayWorkRequest({
-          workerId: line.worker.id,
-          workDate: line.sundayDate,
-          compensationTermId: compensationChanged ? null : line.term?.id,
-        })
-        else await cancelSundayWorkRequest(line.sundayPayment.id)
-      }
       await Promise.all(changedDetails.map((detail) => saveAttendanceManuallyRequest({
         row: detail.row || null,
         workerId: line.worker.id,
@@ -325,42 +310,9 @@ export default function PayrollOperations() {
           ? t('payroll.adjustmentSaved')
           : compensationChanged
             ? t('payroll.configured')
-            : sundayChanged
-              ? (values.sundayWorked ? t('payroll.sundayConfirmed') : t('payroll.sundayCancelled'))
-              : t('attendance.correctionSaved'),
+            : t('attendance.correctionSaved'),
       )
       setEditingWorkerId('')
-    } catch (e) {
-      const message = String(e?.message || '')
-      setError(/financially processed/i.test(message)
-        ? t('payroll.sundayProcessedCannotReverse')
-        : /weekly daily rate|Payroll compensation is not configured/i.test(message)
-          ? t('payroll.sundayWeeklyRateRequired')
-          : getErrorMessage(e))
-    } finally { setSavingSheetWorkerId('') }
-  }
-  const markSundayPaid = async (payment) => {
-    if (!payment?.id || payment.payment_status !== 'unpaid' || payment.settled_payroll_run_id) return
-    if (!window.confirm(t('payroll.sundayPaidConfirmation'))) return
-    setSavingSheetWorkerId(String(payment.worker_id))
-    setError('')
-    try {
-      await markSundayPaymentPaidRequest(payment.id)
-      await load()
-      setMessage(t('payroll.sundayMarkedPaid'))
-    } catch (e) { setError(getErrorMessage(e)) } finally { setSavingSheetWorkerId('') }
-  }
-  const correctPaidSunday = async (payment) => {
-    if (!payment?.id || payment.payment_status !== 'paid') return
-    if (!window.confirm(t('payroll.sundayCorrectionConfirmation'))) return
-    const reason = window.prompt(t('payroll.sundayCorrectionReasonPrompt'), '')
-    if (!String(reason || '').trim()) { setError(t('payroll.sundayCorrectionReasonRequired')); return }
-    setSavingSheetWorkerId(String(payment.worker_id))
-    setError('')
-    try {
-      await reversePaidSundayPaymentRequest({ sundayPaymentId: payment.id, reason })
-      await load()
-      setMessage(t('payroll.sundayCorrected'))
     } catch (e) { setError(getErrorMessage(e)) } finally { setSavingSheetWorkerId('') }
   }
   const exportButtons = (onExport) => <div className="flex flex-wrap gap-2"><button type="button" className="btn-secondary px-3 py-2" onClick={() => onExport('print')}>{t('reports.print')}</button><button type="button" className="btn-secondary px-3 py-2" onClick={() => onExport('pdf')}>{t('reports.pdf')}</button><button type="button" className="btn-secondary px-3 py-2" onClick={() => onExport('excel')}>{t('reports.excel')}</button></div>
@@ -395,7 +347,7 @@ export default function PayrollOperations() {
     {selectedTeam ? <div data-weekly-team-review ref={selectedPrintRef}><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><button className="btn-secondary" onClick={() => { setSelectedTeamId(''); setEditingWorkerId('') }}>{t('payroll.back')}</button>{exportButtons(exportTeam)}</div><div className="mb-3 grid gap-2 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-3"><p><strong>{t('common.team')}:</strong> {selectedTeam.name}</p><p><strong>{t('payroll.workers')}:</strong> {selectedTeam.lines.length}</p><p className="font-extrabold"><strong>{t('payroll.teamTotal')}:</strong> {amountDue(selectedTeam.amountDueByCurrency)}</p></div><WeeklyPayrollSheet lines={selectedTeam.lines} dates={weeklyDates(monday)} onEdit={setEditingWorkerId} editable={!weeklyRun || weeklyRun.status === 'draft'} onSaveOvertime={saveInlineOvertime} onCorrectNet={setNetEdit} /></div> : <p className="py-3 text-center text-sm font-bold text-(--muted)">{loading ? t('common.loading') : t('payroll.choosePayrollTeam')}</p>}
     {!selectedTeam && <div hidden aria-hidden="true" ref={allTeamsPrintRef} data-payroll-all-teams-print-source>{teamGroups.map(group=><div key={group.id} data-payroll-print-team={group.id}><WeeklyPayrollSheet lines={group.lines} dates={weeklyDates(monday)} onEdit={()=>{}} editable={!weeklyRun || weeklyRun.status === 'draft'} /></div>)}</div>}
     {netEdit&&<WeeklyNetCorrectionEditor line={netEdit} week={monday} onSave={saveNetCorrection} onClose={()=>setNetEdit(null)}/> }
-    <WeeklyPayrollWorkerEditPanel line={editingLine} dates={weeklyDates(monday)} hasDraft={Boolean(draftRun)} saving={Boolean(savingSheetWorkerId)} onClose={() => setEditingWorkerId('')} onSave={saveSheetEdit} onMarkSundayPaid={markSundayPaid} onCorrectPaidSunday={correctPaidSunday} />
+    <WeeklyPayrollWorkerEditPanel line={editingLine} dates={weeklyDates(monday)} hasDraft={Boolean(draftRun)} saving={Boolean(savingSheetWorkerId)} onClose={() => setEditingWorkerId('')} onSave={saveSheetEdit} />
     <AttendanceEditModal row={editingAttendance} isOpen={Boolean(editingAttendance)} isSaving={savingAttendance} onClose={() => setEditingAttendance(null)} onSave={saveAttendanceCorrection} />
   </section>
 }

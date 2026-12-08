@@ -1,5 +1,5 @@
 import {isSpecialStaffWorker} from './workerTeamEligibility'
-import { currentBusinessDate, monthlyDailyValue, sundayBefore } from './payrollCalculations'
+import { currentBusinessDate, monthlyDailyValue } from './payrollCalculations'
 import { applyManualWeeklyOvertime } from './weeklyManualOvertime'
 import { weeklyPayrollOvertimeForDetail } from './weeklyPayrollOvertime'
 import { biometricReviewRows } from './biometricOvertimeReview'
@@ -100,20 +100,11 @@ export function sundayTeamGroups(rows){
  return [...groups.values()].map(group=>({...group,totals:sundayReportTotals(group.rows)})).sort((a,b)=>a.name.localeCompare(b.name))
 }
 
-// Sunday belongs to the following six-day payroll. The ledger reservation is
-// checked again atomically by the database when a Draft is saved.
-export function applyWeeklySundayPay(line, data, monday) {
-  const run=(data.runs || []).find(r=>r.payment_type==='weekly' && r.weekly_period_start===monday && r.status==='draft')
-  const byId=new Map()
-  for(const payment of data.sundayPayments || []) {
-    if(payment.worker_id!==line.worker.id || payment.work_date!==sundayBefore(monday)
-      || payment.payment_status!=='unpaid' || payment.payroll_eligible===false || payment.currency_code!==line.currency
-      || (payment.settled_payroll_run_id && payment.settled_payroll_run_id!==run?.id)) continue
-    byId.set(payment.id,{id:payment.id,worker_id:payment.worker_id,work_date:payment.work_date,amount:Number(payment.amount),currency_code:payment.currency_code})
-  }
-  const sundayPayments=[...byId.values()].sort((a,b)=>a.id.localeCompare(b.id))
-  const sundayCarryAmount=Math.round(sundayPayments.reduce((sum,p)=>sum+p.amount,0)*100)/100
-  return {...line,sundayPayments,sundayCarryAmount,
-    bonusAmount:Number(line.bonusAmount || 0)-Number(line.sundayCarryAmount || 0)+sundayCarryAmount,
-    finalAmount:Math.round((line.finalAmount-Number(line.sundayCarryAmount || 0)+sundayCarryAmount)*100)/100}
+// Compatibility export for old callers: Sunday can never enter weekly pay.
+// Dedicated Sunday report/calculation functions above retain their own ledger.
+export function applyWeeklySundayPay(line) {
+  const previous = Number(line.sundayCarryAmount || 0)
+  return { ...line, sundayPayments: [], sundayCarryAmount: 0,
+    bonusAmount: Math.round((Number(line.bonusAmount || 0) - previous) * 100) / 100,
+    finalAmount: Math.round((Number(line.finalAmount || 0) - previous) * 100) / 100 }
 }

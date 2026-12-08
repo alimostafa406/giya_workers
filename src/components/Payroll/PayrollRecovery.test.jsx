@@ -17,5 +17,5 @@ it('shows the separate deduction and matching footer in screen/print table witho
 })
 it('exposes worker-linked pending balance and source/target weeks',()=>{
  const {container}=render(<PayrollRecoveryLedger entries={[{id:'r',worker_name:'PAUL',employee_code:'14',team_name:'Cleaner',original_amount:29000,remaining_amount:9000,status:'partial',source_week_start:'2026-11-23',source_week_end:'2026-11-28',eligible_from:'2026-11-30',deductions:[{week_start:'2026-11-30',week_end:'2026-12-05',amount:20000,consumed_at:'2026-12-05'}]}]}/>)
- expect(container.textContent).toContain('تصحيح قبض الأحد السابق');expect(container.textContent).toContain('9,000');expect(container.textContent).toContain('2026-12-05')
+ expect(container.textContent).toContain('تصحيح قبض سابق');expect(container.textContent).toContain('9,000');expect(container.textContent).toContain('2026-12-05')
 })
