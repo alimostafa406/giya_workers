@@ -21,12 +21,11 @@ const dayKeys = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturd
 const headerKeys = ['worker', ...dayKeys, 'basePay', 'normalOvertime', 'overtimeAmount', 'doubleOvertime', 'transport', 'recovery', 'netPay']
 const summaryKeys = ['team', 'workers', 'basePay', 'normalOvertime', 'overtimeAmount', 'doubleOvertime', 'transport', 'recovery', 'netPay']
 const dayStatus = (detail, t) => ({ present: t('attendance.present'), absent: t('attendance.absent'), half_day: '½', neutral: '—' })[weeklyPayrollDisplayStatus(detail)]
-function DayCell({ line, date, t, language }) {
+function DayCell({ line, date, t }) {
   const detail = line.details?.find(detail => detail.date === date)
   const duration = teamReportDayOvertime(line, date)
   return <td className="team-report-day" style={duration ? { whiteSpace: 'normal' } : undefined}>
     <PayableAttendanceDay line={line} date={date} statusText={dayStatus(detail, t)} />
-    {line.payableOvertimeDays?.some(day=>day.date===date&&day.source==='extra_day_supersedes_hourly')&&<> + {(displayLabels[language]||displayLabels.en).doubleMarker}</>}
   </td>
 }
 function Amounts({ totals, field }) { return Object.entries(totals.currencies).map(([currency, values]) => <bdi dir="ltr" className="block" key={currency}>{money((field==='recoveryAmount' ? Number(values.weeklyNetCorrectionAmount||0)-Number(values.recoveryAmount||0) : values[field]) ?? (field==='extraDayAmount'?0:null), currency)}</bdi>) }

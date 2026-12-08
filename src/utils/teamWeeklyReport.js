@@ -56,6 +56,7 @@ export function teamWeeklyReport(data, monday) {
       worker: { ...(data.workers || []).find((w) => String(w.id) === String(s.worker_id)), ...s.attendance_summary_snapshot?.worker_identity_snapshot, id: s.worker_id, full_name: s.worker_name_snapshot, payment_type: s.payment_type_snapshot },
       currency: s.currency_code_snapshot, workDays: Number(s.present_days) + Number(s.half_days) * Number(s.rule_snapshot?.half_day_multiplier ?? .5),
       absentDays: Number(s.absent_days), minutes, overtimeAmount, transportAmount, lateDeduction, recoveryAmount, weeklyNetCorrectionAmount, extraDayAmount, extraDays, basePay, monthlyOvertimeOnly,
+      extraDayPremiums: s.attendance_summary_snapshot?.extra_day_premiums || [],
       details: s.attendance_summary_snapshot?.days || [],
       weeklyManualOverrideMinutes: s.attendance_summary_snapshot?.weekly_manual_overtime_override_minutes ?? null,
       payableOvertimeDays: s.attendance_summary_snapshot?.payable_overtime_days

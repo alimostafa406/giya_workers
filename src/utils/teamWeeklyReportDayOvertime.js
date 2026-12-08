@@ -29,3 +29,16 @@ export function isOutsideWorkReportDay(detail, day) {
     || day?.source === 'outside_work'
     || (day?.outside_work_minutes > 0 && day?.movement_ids?.length > 0)
 }
+
+// A suppression marker alone is never proof of an approved full-day payment.
+export function fullExtraDayLabel(line,date,language='ar') {
+  const day=line.payableOvertimeDays?.find(d=>d.date===date)
+  const approved=(line.extraDayPremiums||[]).some(p=>p.date===date&&Number(p.extra_days??1)>0)
+  const status=approved?'approved':day?.full_extra_day_status
+  const labels={
+    ar:{approved:'يوم إضافي',pending:'يوم إضافي بانتظار الموافقة'},
+    en:{approved:'extra day',pending:'extra day pending approval'},
+    fr:{approved:'jour supplémentaire',pending:'jour supplémentaire en attente d’approbation'},
+  }
+  return (labels[language]||labels.en)[status]||''
+}

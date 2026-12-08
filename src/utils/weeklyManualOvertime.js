@@ -38,6 +38,15 @@ export function applyManualWeeklyOvertime(line, override, movements = [], biomet
   for(const day of payableOvertimeDays) if(extraDates.has(day.date) && !day.manual_exception) {
     day.superseded_hourly_overtime={source:day.source,minutes:day.minutes}; day.minutes=0; day.source='extra_day_supersedes_hourly'
   }
+  // Review ownership is not payment approval. Persist its status in the date ledger.
+  const approvedDates=new Set(approvedExtraDays(line.worker,(line.details||[]).map(d=>d.date),extraDayReviews).map(p=>p.date))
+  for(const day of payableOvertimeDays){
+    const review=extraDayReviews.find(r=>String(r.worker_id)===String(line.worker.id)&&r.work_date===day.date&&(!r.manual_exception||Number(r.manual_exception.extra_days)>0))
+    const biometric=biometricReviews.find(r=>String(r.worker?.id)===String(line.worker.id)&&r.attendance?.attendance_date===day.date)
+    day.full_extra_day_status=approvedDates.has(day.date)?'approved'
+      :review?.source?.qualified===false?'ineligible'
+      :review?.status||biometric?.full_extra_day_review_status||(biometric?.midnight_double_ot?'pending':null)
+  }
   const exceptions=manualExceptionDays(payableOvertimeDays)
   const extraDayConflict=(extraDates.size>0 || exceptions.length>0) && Number(weeklyManualOverrideMinutes)>0 || exceptions.some(e=>e.currency!==line.currency)
   const minutes = extraDayConflict ? 0 : weeklyManualOverrideMinutes!=null ? weeklyManualOverrideMinutes+exceptions.reduce((s,e)=>s+e.minutes,0) : payableOvertimeDays.reduce((sum, d) => sum + d.minutes, 0)

@@ -20,7 +20,7 @@ export default function ExtraDayOvertime() {
   const today=kinshasaClock().date
   const requested=new URLSearchParams(window.location.search).get('date')
   const [date,setDate]=useState(requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) && requested<=today ? requested : today),[team,setTeam]=useState(''),[teams,setTeams]=useState([]),[rows,setRows]=useState([]),[selected,setSelected]=useState([])
-  const end='00:00:00',tolerance='0'
+  const end='23:30:00',tolerance='0'
   const [request,setRequest]=useState(null)
   const [status,setStatus]=useState('pending')
   const [loading,setLoading]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('')
@@ -58,7 +58,7 @@ export default function ExtraDayOvertime() {
     <fieldset disabled={saving} className="surface-card flex flex-wrap items-end gap-3 p-3">
       <label>التاريخ<input className="input-base" type="date" max={today} value={date} onChange={e=>change(setDate,e.target.value)} /></label>
       <label>الفريق<select className="input-base" value={team} onChange={e=>change(setTeam,e.target.value)}><option value="">اختر الفريق</option>{teams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-      <p className="text-sm">التأهل التلقائي من منتصف ليل اليوم التالي ضمن نافذة يوم العمل. الدفع بعد الموافقة: أجر يوم كامل، وليس ساعات إضافية.</p>
+      <p className="text-sm">التأهل للمراجعة عند الخروج بعد 23:30:00 حصرًا بتوقيت كينشاسا ضمن نافذة يوم العمل. الدفع بعد الموافقة: أجر يوم كامل، وليس ساعات إضافية.</p>
       <label>نهاية العمل الخاص<input className="input-base" type="text" dir="ltr" inputMode="numeric" placeholder="HH:mm:ss" pattern="([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]" maxLength={8} value={end} readOnly /></label>
       <label>سماح النهاية بالدقائق<input className="input-base" type="number" min="0" max="1440" step="1" value={tolerance} readOnly /></label>
       <label>الحالة<select className="input-base" value={status} onChange={e=>{setStatus(e.target.value);setSelected([])}}>{Object.entries(labels).map(([value,label])=><option key={value} value={value}>{label}</option>)}<option value="all">الكل</option></select></label>
@@ -72,12 +72,12 @@ export default function ExtraDayOvertime() {
     <tbody>{visible.map(r=><tr key={key(r)}>
       <td className="border p-2"><input type="checkbox" aria-label={`اختيار ${r.source.worker.full_name}`} disabled={saving||!actionable(r)} checked={selected.includes(key(r))} onChange={e=>setSelected(old=>e.target.checked?[...new Set([...old,key(r)])]:old.filter(k=>k!==key(r)))} /></td>
       <td className="border p-2">{r.source.worker.full_name}</td><td className="border p-2">{r.source.worker.employee_code}</td><td className="border p-2">{r.source.worker.team_name}</td>
-      <td className="border p-2"><span className="status-badge">{manualTransfer(r)?'محول يدويًا من الإضافي':'تأهل تلقائي — تجاوز منتصف الليل'}</span></td><td className="border p-2">{attendanceLabels[r.source.attendance.status]||r.source.attendance.status}</td>
+      <td className="border p-2"><span className="status-badge">{manualTransfer(r)?'محول يدويًا من الإضافي':'تأهل للمراجعة — بعد 23:30'}</span></td><td className="border p-2">{attendanceLabels[r.source.attendance.status]||r.source.attendance.status}</td>
       <td className="border p-2"><bdi>{localTime(r.source.start)}</bdi></td><td className="border p-2"><bdi>{localTime(r.source.end)}</bdi></td>
       <td className="border p-2"><bdi>{manualTransfer(r)?'محول يدويًا':localTime(r.source.qualifying_threshold)}</bdi></td>
       <td className="border p-2"><bdi>{money(r)}</bdi></td><td className="border p-2"><bdi>{money(r)}</bdi>{!validWage(r)&&<small className="block text-amber-700">إعداد أجر اليوم غير مكتمل</small>}</td>
       <td className="border p-2">{labels[r.status]}{r.locked&&<small className="block">فترة الرواتب مقفلة</small>}</td>
-      <td className="border p-2"><details><summary>عرض الأدلة</summary>{manualTransfer(r)&&<p>محول يدويًا من الإضافي</p>}{!manualTransfer(r)&&r.source.rule?.session_settings&&<p>شروط المراجعة: <bdi>{localTime(r.source.rule.session_settings.end)}</bdi>، سماح {r.source.rule.session_settings.tolerance} دقيقة</p>}{(r.source.events||[]).map(e=><p key={e.id}><bdi dir="ltr">{e.device} / {e.employee_no} / <time dateTime={e.timestamp}>{evidenceDate(e.timestamp)} {localTime(e.timestamp)}</time></bdi></p>)}{(r.source.outside_work||[]).map(e=><p key={e.participant_id}>عمل خارجي نهائي <bdi>{localTime(e.start||e.shared_start)} → {localTime(e.end||e.shared_end)}</bdi></p>)}</details></td>
+      <td className="border p-2"><details><summary>عرض الأدلة</summary>{manualTransfer(r)&&<p>محول يدويًا من الإضافي</p>}{!manualTransfer(r)&&r.source.rule?.session_settings&&<p>شروط المراجعة: <bdi>{localTime(r.source.qualifying_threshold||r.source.rule.session_settings.end)}</bdi>، سماح {r.source.rule.session_settings.tolerance} دقيقة</p>}{(r.source.events||[]).map(e=><p key={e.id}><bdi dir="ltr">{e.device} / {e.employee_no} / <time dateTime={e.timestamp}>{evidenceDate(e.timestamp)} {localTime(e.timestamp)}</time></bdi></p>)}{(r.source.outside_work||[]).map(e=><p key={e.participant_id}>عمل خارجي نهائي <bdi>{localTime(e.start||e.shared_start)} → {localTime(e.end||e.shared_end)}</bdi></p>)}</details></td>
       <td className="border p-2"><div className="flex gap-2"><button type="button" className="btn-primary" disabled={saving||!actionable(r)||!r.source.qualified||!validWage(r)} onClick={()=>decide([r],'approved')}>موافقة</button><button type="button" className="btn-secondary" disabled={saving||!actionable(r)} onClick={()=>decide([r],'rejected')}>رفض</button></div></td>
     </tr>)}{!loading&&!visible.length&&<tr><td colSpan={14} className="p-4 text-center">{request?'لا توجد حالات مطابقة':'اختر التاريخ والفريق ثم اعرض العمال'}</td></tr>}</tbody></table></div>
   </section>
