@@ -6,7 +6,6 @@ import { applyManualWeeklyOvertime } from './weeklyManualOvertime.js'
 import { calculateWeeklyOvertimePay } from './weeklyPayrollOvertime.js'
 import { applyWeeklyLateDeductions } from './biometricLateness.js'
 import { applyExtraDayPremium } from './extraDayOvertime.js'
-import { applyWeeklySundayPay } from './sundayPayroll.js'
 
 // One calculation path for preview, Save Draft and the payout report.
 // Monthly salary, wage deductions and cycle never enter a weekly payout.
@@ -27,7 +26,8 @@ export function calculateWeeklyPayoutLine(data, monday, worker) {
     baseAmount: 0, attendanceWage: 0, holidayAmount: 0,
     monthlySalary: 0, dailyValue: 0, absenceDeduction: 0, halfDayDeduction: 0,
     finalAmount: Math.round((effective.transportAmount + effective.overtimeAmount) * 100) / 100 } : effective
-  return applyWeeklyNetCorrection(applyWeeklyRecovery(applyWeeklySundayPay(applyExtraDayPremium(applyWeeklyLateDeductions(payout, data.latenessReviews || []), data.extraDayReviews || []),data,monday),data.payrollRecoveries||[],monday),data.weeklyNetCorrections||[],monday)
+  // Sunday entitlements are paid only by the dedicated Sunday workflow.
+  return applyWeeklyNetCorrection(applyWeeklyRecovery({ ...applyExtraDayPremium(applyWeeklyLateDeductions(payout, data.latenessReviews || []), data.extraDayReviews || []), sundayPayments: [], sundayCarryAmount: 0 },data.payrollRecoveries||[],monday),data.weeklyNetCorrections||[],monday)
 }
 
 export function weeklyPayoutLines(data, monday) {
