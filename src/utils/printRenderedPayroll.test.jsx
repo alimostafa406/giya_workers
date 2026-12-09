@@ -4,7 +4,10 @@ import { cleanup,fireEvent,render,screen,waitFor } from '@testing-library/react'
 import { afterEach,expect,it,vi } from 'vitest'
 import { LanguageProvider } from '../i18n/LanguageContext'
 import WeeklyPayrollSheet from '../components/Payroll/WeeklyPayrollSheet'
-import { renderedPayrollTableHtml, printRenderedPayrollTables } from './printRenderedPayroll'
+import { renderedPayrollTableHtml, printRenderedPayrollTables, payrollRenderedPrintCss } from './printRenderedPayroll'
+// Vitest disables CSS imports by default; load the actual shared print stylesheet.
+vi.mock('../components/Payroll/PayableAttendanceDay.css?raw',async()=>({default:(await import('node:fs')).readFileSync('src/components/Payroll/PayableAttendanceDay.css','utf8')}))
+
 globalThis.React=React
 afterEach(()=>{cleanup();vi.restoreAllMocks()})
 const dates=['2026-10-19','2026-10-20','2026-10-21','2026-10-22','2026-10-23','2026-10-24']
@@ -68,4 +71,21 @@ it('all teams use the same rendered component and preserve team page breaks',()=
  expect(doc.querySelectorAll('tfoot')).toHaveLength(2)
  expect(html).toContain('A4 landscape');expect(html).toContain('break-before:page')
  expect(()=>renderedPayrollTableHtml(null)).toThrow('not ready')
+})
+it('pending review badges survive print cloning with wrapping styles and landscape columns',()=>{
+ localStorage.setItem('workers_app_language','ar')
+ const line=makeLine('Worker',0)
+ line.payableOvertimeDays=[{date:dates[0],full_extra_day_status:'pending',full_extra_day_source_type:'manual_transfer_from_biometric_ot'}]
+ const view=render(<LanguageProvider><WeeklyPayrollSheet lines={[line]} dates={dates} onEdit={()=>{}} /></LanguageProvider>)
+ const html=renderedPayrollTableHtml(view.container.querySelector('table')),doc=new DOMParser().parseFromString(html,'text/html')
+ expect(payrollRenderedPrintCss).toContain('[data-payroll-day-review]')
+ expect(payrollRenderedPrintCss).toContain('white-space:normal')
+ expect(payrollRenderedPrintCss).toContain('overflow-wrap:anywhere')
+ expect(payrollRenderedPrintCss).toContain('A4 landscape')
+ const day=doc.querySelector('[data-payroll-day]')
+ expect(day.querySelector('[data-payroll-day-status]')).not.toBeNull()
+ expect(day.querySelector('[data-payroll-day-review]')).not.toBeNull()
+ expect(day.querySelector('[data-payroll-day-review]').textContent).toBe(view.container.querySelector('[data-payroll-day-review]').textContent)
+ expect(doc.querySelectorAll('thead th')).toHaveLength(13)
+ expect(doc.querySelector('tfoot').textContent).toBe(view.container.querySelector('tfoot').textContent)
 })

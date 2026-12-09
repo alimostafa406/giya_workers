@@ -20,5 +20,7 @@
 @media screen {
  [data-weekly-payroll-sheet] > table{min-width:1000px}
  [data-weekly-payroll-sheet][data-payroll-recovery] > table{min-width:1120px}
- [data-weekly-payroll-sheet] > table > :is(thead,tbody,tfoot) > tr > :is(th,td):not(:first-child){overflow-wrap:normal;white-space:nowrap}
+ [data-weekly-payroll-sheet] > table > :is(thead,tbody,tfoot) > tr > :is(th,td):not(:first-child):not([data-payroll-day-column]){overflow-wrap:normal;white-space:nowrap}
 }
+
+@media screen{[data-weekly-payroll-sheet] [data-payroll-day-column]{min-width:3rem;white-space:normal;overflow-wrap:anywhere;word-break:normal}}

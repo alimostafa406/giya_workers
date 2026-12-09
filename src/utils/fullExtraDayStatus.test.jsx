@@ -22,7 +22,8 @@ it.each(['pending','approved','rejected','stale'])('uses canonical %s status wit
  const expected=status==='approved'?'\u064a\u0648\u0645 \u0625\u0636\u0627\u0641\u064a':status==='pending'?'\u064a\u0648\u0645 \u0625\u0636\u0627\u0641\u064a \u0628\u0627\u0646\u062a\u0638\u0627\u0631 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629':''
  expect(fullExtraDayLabel(line,date,'ar')).toBe(expected)
  const view=render(<PayableAttendanceDay line={line} date={date} statusText={'\u062d\u0627\u0636\u0631'}/>);
- expect(view.container.textContent).toBe('\u062d\u0627\u0636\u0631'+(expected?' + '+expected:''))
+ expect(view.container.querySelector('[data-payroll-day-status]').textContent).toBe('\u062d\u0627\u0636\u0631')
+ expect(view.container.querySelector('[data-payroll-day-review]')?.textContent||'').toBe(expected)
  expect(view.container.textContent).not.toContain('\u062f\u0648\u0628\u0644')
 })
 it('never infers approval from an old suppression-only snapshot',()=>{
@@ -38,4 +39,17 @@ it('does not label an hours-only manual exception as a full extra day',()=>{
  const line=calculateWeeklyPayoutLine({workers:[worker],attendance:[attendance],rules:{},extraDayReviews:[entry]},week,worker)
  expect(line.extraDays).toBe(0);expect(line.overtimeAmount).toBe(5000)
  expect(fullExtraDayLabel(line,date)).toBe('')
+})
+
+it.each(['automatic_after_2330','manual_transfer_from_biometric_ot'])('renders %s Pending review below attendance without mutating the ledger',source=>{
+ const line={payableOvertimeDays:[{date,full_extra_day_status:'pending',full_extra_day_source_type:source}],extraDayPremiums:[]}
+ const before=JSON.stringify(line),view=render(<PayableAttendanceDay line={line} date={date} statusText={'\u062d\u0627\u0636\u0631'}/>);
+ const cell=view.container.querySelector('[data-payroll-day]')
+ expect(cell.children).toHaveLength(2)
+ expect(cell.children[0].hasAttribute('data-payroll-day-status')).toBe(true)
+ expect(cell.children[1].tagName).toBe('SMALL')
+ expect(cell.children[1].hasAttribute('data-payroll-day-review')).toBe(true)
+ expect(cell.textContent).not.toContain(' + ')
+ expect(cell.children[1].textContent).toBe(source==='manual_transfer_from_biometric_ot'?'\u0645\u062d\u0648\u0644 \u064a\u062f\u0648\u064a\u064b\u0627 \u2014 \u0628\u0627\u0646\u062a\u0638\u0627\u0631 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629':'\u064a\u0648\u0645 \u0625\u0636\u0627\u0641\u064a \u0628\u0627\u0646\u062a\u0638\u0627\u0631 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629')
+ expect(JSON.stringify(line)).toBe(before)
 })

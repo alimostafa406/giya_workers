@@ -128,7 +128,7 @@ it('outside-work payroll labels show present with exact daily OT while operation
   // retain O unless explicitly rendered in the payroll report.
   const line = teamWeeklyReport(d, week).lines[0]
   cleanup()
-  const operational = render(<PayableAttendanceDay line={line} date={dates[2]} statusText="حاضر" />)
+  const operational = render(<LanguageProvider><PayableAttendanceDay line={line} date={dates[2]} statusText="حاضر" /></LanguageProvider>)
   expect(operational.container.textContent).toBe('حاضر 1h13')
   cleanup()
   const markers = render(<OutsideWorkTeamMarkers markers={[{ worker: line.worker, dates: [dates[2]] }]} dates={[dates[2]]} />)

@@ -20,7 +20,7 @@ it.each(['weekly','monthly'])('%s premium has its own columns and prints once wi
  render(<LanguageProvider><TeamWeeklyReport /></LanguageProvider>);await screen.findByText('Extra Worker')
  const team=screen.getByRole('region',{name:'تقرير الفريق: Any Team'}),row=team.querySelector('tbody tr')
  expect(row.cells).toHaveLength(13);expect(row.cells[8].textContent).toBe('—')
- expect(row.cells[1].textContent).toContain('حاضر + يوم إضافي');expect(row.cells[10].textContent).toContain('20,000')
+ expect(row.cells[1].querySelector('[data-payroll-day-status]').textContent).toBe('حاضر');expect(row.cells[1].querySelector('[data-payroll-day-review]').textContent).toBe('يوم إضافي');expect(row.cells[10].textContent).toContain('20,000')
  expect(row.cells[12].textContent).toContain(payment_type==='monthly'?'20,000':'40,000')
  fireEvent.click(screen.getByRole('button',{name:'طباعة كل الفرق',exact:true}))
  const doc=new DOMParser().parseFromString(popup.document.write.mock.calls[0][0],'text/html')
