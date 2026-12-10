@@ -1,4 +1,4 @@
-﻿import {describe,it,expect,vi} from 'vitest'
+import {describe,it,expect,vi} from 'vitest'
 import {COMPENSATIONS,COMPENSATION_REASON,compensationPlan,applyPeintureCompensationBatch} from './peintureCompensationBatch'
 function fixture(){
  const data={rules:{id:'rules'},runs:[],payrollLines:[],weeklyNetCorrections:[]}
@@ -33,4 +33,3 @@ describe('confirmed Peinture compensation batch',()=>{
   f.requireAdmin=async()=>{throw Error('Admin required')};await expect(applyPeintureCompensationBatch(f)).rejects.toThrow('Admin required')
  })
 })
-
