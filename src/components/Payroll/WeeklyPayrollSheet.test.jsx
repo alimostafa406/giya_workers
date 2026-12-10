@@ -52,18 +52,24 @@ test('zero overtime displays no positive amount and an unresolved rate keeps its
 })
 
 
-test('keeps fourteen aligned columns when recovery is present without changing payroll values', () => {
+test('keeps fifteen aligned columns including zero adjustments without changing payroll values', () => {
   const dates = ['2026-11-23','2026-11-24','2026-11-25','2026-11-26','2026-11-27','2026-11-28']
   const worker = {...zarourLines[0], recoveryAmount: 1000, finalAmount: 12500}
   const before = structuredClone(worker)
   const {container,unmount} = render(<WeeklyPayrollSheet lines={[worker]} dates={dates} onEdit={() => {}} />)
   expect(container.querySelector('[data-weekly-payroll-sheet]').dataset.payrollRecovery).toBe('true')
-  expect(container.querySelectorAll('thead th')).toHaveLength(14)
-  expect(container.querySelectorAll('tbody tr:first-child > td')).toHaveLength(14)
+  expect(container.querySelectorAll('thead th')).toHaveLength(15)
+  expect(container.querySelectorAll('tbody tr:first-child > td')).toHaveLength(15)
   expect(container.querySelector('tbody tr:last-child > td:last-child').textContent).toContain('12,500')
   expect(worker).toEqual(before)
   unmount()
   const normal = render(<WeeklyPayrollSheet lines={zarourLines} dates={dates} onEdit={() => {}} />)
-  expect(normal.container.querySelector('[data-payroll-recovery]')).toBeNull()
-  expect(normal.container.querySelectorAll('thead th')).toHaveLength(13)
+  expect(normal.container.querySelector('[data-payroll-recovery]')).not.toBeNull()
+  for(const key of ['correction','deductions']) {
+    expect(normal.container.querySelector('thead [data-payroll-component="'+key+'"]')).not.toBeNull()
+    expect(normal.container.querySelector('[data-payroll-adjustment="'+key+'"]').textContent).toMatch(/CDF.*0\.00/)
+    expect(normal.container.querySelector('[data-total="'+key+'"]').textContent).toMatch(/CDF.*0\.00/)
+    expect(normal.container.querySelector('[data-payroll-adjustment="'+key+'"]').textContent).not.toContain('-CDF')
+  }
+  expect(normal.container.querySelectorAll('thead th')).toHaveLength(15)
 })

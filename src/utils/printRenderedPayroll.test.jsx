@@ -27,8 +27,8 @@ it.each(['ar','fr'])('%s print clones the current table cells/order/statuses/tot
  expect(doc.documentElement.lang).toBe(language)
  expect(doc.documentElement.dir).toBe(language==='ar'?'rtl':'ltr')
  const widths=[...doc.querySelectorAll('colgroup col')].map(col=>parseFloat(col.style.width))
- expect(widths).toHaveLength(13)
- expect(widths.reduce((sum,width)=>sum+width,0)).toBe(100)
+ expect(widths).toHaveLength(15)
+ expect(widths.reduce((sum,width)=>sum+width,0)).toBeCloseTo(100)
  expect(widths[0]).toBeGreaterThan(widths[1])
  expect(widths[7]).toBeGreaterThan(widths[8])
  const css=doc.querySelector('style').textContent
@@ -86,7 +86,7 @@ it('pending review badges survive print cloning with wrapping styles and landsca
  expect(day.querySelector('[data-payroll-day-status]')).not.toBeNull()
  expect(day.querySelector('[data-payroll-day-review]')).not.toBeNull()
  expect(day.querySelector('[data-payroll-day-review]').textContent).toBe(view.container.querySelector('[data-payroll-day-review]').textContent)
- expect(doc.querySelectorAll('thead th')).toHaveLength(13)
+ expect(doc.querySelectorAll('thead th')).toHaveLength(15)
  expect(doc.querySelector('tfoot').textContent).toBe(view.container.querySelector('tfoot').textContent)
 })
 
