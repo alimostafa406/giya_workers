@@ -1,3 +1,4 @@
+import { persistConfirmedCompensations } from '../utils/confirmedWeeklyCompensations'
 import { getSupabaseClient } from '../lib/supabase'
 import { getAttendanceRequest, getAttendanceRowsRequest } from './attendanceApi'
 import { getPayrollSettingsWorkersRequest } from './payrollSettingsApi'
@@ -152,7 +153,7 @@ export const payrollDraftLinePayload = (runId, line, periodStart, periodEnd, due
   final_amount: line.finalAmount,
 })
 
-export const persistPayrollDraftRequest = async ({ paymentType, periodStart = null, periodEnd = null, dueDate, currency, ruleSetId, lines, preserveOtherLines = false }) => {
+const persistPayrollDraftCore = async ({ paymentType, periodStart = null, periodEnd = null, dueDate, currency, ruleSetId, lines, preserveOtherLines = false }) => {
   const eligibleLines = payrollDraftEligibleLines(paymentType, lines, periodEnd)
   assertPayrollLineCurrencies(eligibleLines)
   const client = getSupabaseClient()
@@ -352,3 +353,10 @@ export async function saveWeeklyNetCorrection({lineId,amount,reason,version,expe
  if(error) throw error
  return data
 }
+
+export const persistPayrollDraftRequest = args => persistConfirmedCompensations(args, {
+ persist:persistPayrollDraftCore,
+ readCorrections:async week=>{const {data,error}=await getSupabaseClient().rpc('admin_get_weekly_net_corrections',{p_week:week});if(error)throw error;return data||[]},
+ readLines:async run=>{const {data,error}=await getSupabaseClient().from('payroll_line').select('id,worker_id,final_amount').eq('payroll_run_id',run);if(error)throw error;return data||[]},
+ save:saveWeeklyNetCorrection,
+})

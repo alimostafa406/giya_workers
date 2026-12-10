@@ -1,3 +1,4 @@
+import { withConfirmedCompensations } from '../../utils/confirmedWeeklyCompensations'
 import { weeklySnapshotMoney } from '../../utils/weeklySnapshotMoney'
 import WeeklyNetCorrectionEditor from './WeeklyNetCorrectionEditor'
 import {saveWeeklyNetCorrection} from '../../api/payrollOperationsApi'
@@ -30,7 +31,7 @@ import { unresolvedBiometricOvertime } from '../../utils/biometricOvertimeReview
 
 const money = (amount, currency) => formatPayrollMoney(amount, { currency, paymentType: 'weekly' })
 
-const weeklyLinesFor = (data, monday) => weeklyPayoutLines(data, monday)
+const weeklyLinesFor = (data, monday) => withConfirmedCompensations(weeklyPayoutLines(data, monday), data || {}, monday)
 
 const numeric = (value) => Math.round((Number(value) || 0) * 100) / 100
 
