@@ -89,3 +89,24 @@ it('pending review badges survive print cloning with wrapping styles and landsca
  expect(doc.querySelectorAll('thead th')).toHaveLength(13)
  expect(doc.querySelector('tfoot').textContent).toBe(view.container.querySelector('tfoot').textContent)
 })
+
+it('exposes every correction and deduction before printing without changing net',()=>{
+ const line={...makeLine('Adjusted',0),attendanceWage:100000,extraDayAmount:20000,extraDays:1,transportAmount:5000,weeklyNetCorrectionAmount:35000,recoveryAmount:40000,lateDeduction:2000,finalAmount:121000,adjustmentSummary:{bonusAmount:3000}}
+ const before=structuredClone(line)
+ const view=render(<LanguageProvider><WeeklyPayrollSheet lines={[line]} dates={dates} onEdit={()=>{}} /></LanguageProvider>)
+ const table=view.container.querySelector('table'),printed=new DOMParser().parseFromString(renderedPayrollTableHtml(table),'text/html').querySelector('table')
+ expect(table.querySelectorAll('thead [data-payroll-component]')).toHaveLength(3)
+ for(const key of ['correction','deductions','other']){
+  expect(printed.querySelector('[data-payroll-adjustment="'+key+'"]').textContent).toBe(table.querySelector('[data-payroll-adjustment="'+key+'"]').textContent)
+  expect(printed.querySelector('[data-total="'+key+'"]').textContent).toBe(table.querySelector('[data-total="'+key+'"]').textContent)
+ }
+ expect(printed.querySelectorAll('col')).toHaveLength(table.tHead.rows[0].cells.length)
+ expect([...printed.querySelectorAll('col')].reduce((sum,col)=>sum+parseFloat(col.style.width),0)).toBeCloseTo(100)
+ expect(line).toEqual(before)
+ expect(table.textContent).not.toContain('???')
+ expect(table.textContent).toContain('\u062a\u0635\u062d\u064a\u062d \u0627\u0644\u0642\u0628\u0636')
+ expect(table.textContent).toContain('35,000')
+ expect(table.textContent).toContain('40,000')
+ expect(table.textContent).toContain('2,000')
+ expect(table.textContent).toContain('121,000')
+})

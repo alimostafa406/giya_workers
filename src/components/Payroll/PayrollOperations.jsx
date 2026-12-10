@@ -56,7 +56,8 @@ export default function PayrollOperations() {
   }, [data])
   const calculatedLines = useMemo(() => weeklyLinesFor(data, monday).map((line) => {
     const payrollLine = payrollLineByWorkerId.get(String(line.worker.id))
-    return payrollLine && !line.monthlyOvertimeOnly ? applyPayrollAdjustments(line, (adjustmentsByLineId.get(String(payrollLine.id)) || []).filter((a) => a.adjustment_type !== 'overtime_correction')) : line
+    const result = payrollLine && !line.monthlyOvertimeOnly ? applyPayrollAdjustments(line, (adjustmentsByLineId.get(String(payrollLine.id)) || []).filter((a) => a.adjustment_type !== 'overtime_correction')) : line
+    return {...result, displayAdjustmentRecords:(adjustmentsByLineId.get(String(payrollLine?.id))||[]).filter(a=>!a.voided_at && a.adjustment_type!=='overtime_correction'), weeklyNetCorrectionReason:data.weeklyNetCorrections?.find(c=>String(c.worker_id)===String(line.worker.id)&&c.week_start===monday)?.reason}
   }), [adjustmentsByLineId, data, monday, payrollLineByWorkerId])
   const storedLines = useMemo(() => (data?.payrollLines || []).filter((line) => line.payroll_run_id === weeklyRun?.id).map((stored) => {
     const worker = (data?.workers || []).find((item) => String(item.id) === String(stored.worker_id)) || { id: stored.worker_id, full_name: stored.worker_name_snapshot, employee_code: null, team_id: null, team_name: null }
@@ -79,6 +80,8 @@ export default function PayrollOperations() {
       currency: stored.currency_code_snapshot,
       presentDays: Number(stored.present_days || 0), halfDays: Number(stored.half_days || 0), absentDays: Number(stored.absent_days || 0), unresolvedDays: Number(summary.unresolved_days || 0),
       attendanceWage: Number(calculation.attendance_wage ?? stored.base_amount ?? 0), baseAmount: Number(stored.base_amount || 0), transportAmount: Number(stored.transport_amount || 0), morningOvertimeMinutes: Number(calculation.morning_overtime_minutes || 0), eveningOvertimeMinutes: Number(calculation.evening_overtime_minutes || 0), overtimeHours: Number(stored.overtime_hours || 0), overtimeAmount: Number(stored.overtime_amount || 0), holidayAmount: Number(stored.holiday_amount || 0), bonusAmount: weeklySnapshotMoney(stored).bonusAmount, deductionAmount: Number(stored.deduction_amount || 0), advanceAmount: Number(stored.advance_amount || 0), manualAdjustmentAmount: Number(stored.manual_adjustment_amount || 0), finalAmount: weeklySnapshotMoney(stored).finalAmount,
+      adjustmentSummary: calculation.adjustment_summary || {},
+      displayAdjustmentRecords:(adjustmentsByLineId.get(String(stored.id))||[]).filter(a=>!a.voided_at),
       calculationSnapshotHasAdjustments: Object.prototype.hasOwnProperty.call(calculation, 'adjustment_summary'),
       details: (summary.days || []).map((detail) => ({
         ...detail,

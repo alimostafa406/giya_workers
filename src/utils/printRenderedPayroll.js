@@ -32,11 +32,15 @@ export function renderedPayrollTableHtml(element) {
   table.removeAttribute('class')
   // Column sizing is presentation only; preserve every original cell/value.
   // Worker + weekdays + wages/hourly OT/double OT/transport/net.
-  const dayCount = table.tHead?.rows[0]?.cells.length - 7
+  const dayCount = table.querySelectorAll('thead [data-payroll-day-column]').length
+  const adjustmentCount = table.querySelectorAll('thead [data-payroll-component]').length
   if (dayCount > 0) {
     table.querySelectorAll('colgroup').forEach(node=>node.remove())
     const columns = table.ownerDocument.createElement('colgroup')
-    for (const width of [14,...Array(dayCount).fill(30/dayCount),10,5,10,13,8,10]) {
+    const widths = [14,...Array(dayCount).fill(30/dayCount),10,5,10,13,8,...Array(adjustmentCount).fill(9),10]
+    const totalWidth = widths.reduce((sum,width)=>sum+width,0)
+    for (const rawWidth of widths) {
+      const width = rawWidth * 100 / totalWidth
       const col = table.ownerDocument.createElement('col')
       col.style.width = `${width}%`
       columns.appendChild(col)
