@@ -1,5 +1,3 @@
-import { applyPeintureCompensationBatch, COMPENSATION_WEEK } from '../../utils/peintureCompensationBatch'
-import { getSupabaseClient } from '../../lib/supabase'
 import { weeklySnapshotMoney } from '../../utils/weeklySnapshotMoney'
 import WeeklyNetCorrectionEditor from './WeeklyNetCorrectionEditor'
 import {saveWeeklyNetCorrection} from '../../api/payrollOperationsApi'
@@ -143,18 +141,6 @@ export default function PayrollOperations() {
     const config = { title: t('payroll.allTeamsSummary'), metadata: exportMetadata(), headers: allTeamsHeaders, rows: allTeamsRows, totals: allTeamsTotals, direction, language, sheetName: t('payroll.allTeamsSummary'), filename: `weekly-payroll-all-teams-${monday}` }
     if (kind === 'print' || kind === 'pdf') printEveryTeam()
     if (kind === 'excel') exportPayrollExcel({ ...config, filename: `${config.filename}.xlsx` })
-  }
-  const applyCompensations = async () => {
-    if(monday!==COMPENSATION_WEEK || !window.confirm('تطبيق تعويضات Peinture Raghibe لـ 18 عاملاً بإجمالي CDF 374,000؟')) return
-    setSaving(true);setError('');setMessage('')
-    try {
-      const result=await applyPeintureCompensationBatch({
-        requireAdmin:async()=>{const client=getSupabaseClient();const {data:auth,error}=await client.auth.getUser();if(error||!auth.user)throw new Error('Admin login required');const {data:admin,error:adminError}=await client.from('admins').select('id,is_active').eq('id',auth.user.id).single();if(adminError||!admin?.is_active)throw new Error('Active Admin required')},
-        read:()=>getPayrollOperationsDataRequest({date_from:COMPENSATION_WEEK,date_to:'2026-12-12',paginate:true}),
-        calculate:fresh=>weeklyLinesFor(fresh,COMPENSATION_WEEK),persist:persistPayrollDraftRequest,save:saveWeeklyNetCorrection,
-      })
-      setMessage('تم تطبيق التعويضات: '+money(result.added,'CDF')+' ? '+result.skipped+' مسجلة مسبقاً')
-    }catch(e){setError(getErrorMessage(e))}finally{await load(COMPENSATION_WEEK);setSaving(false)}
   }
   const saveDraft = async () => { if (!data?.rules || (weeklyRun && weeklyRun.status !== 'draft')) return; setSaving(true); setError(''); setMessage(''); try { const saturday = weeklyDates(monday).at(-1); await persistPayrollDraftRequest({ paymentType: 'weekly', periodStart: monday, periodEnd: saturday, dueDate: saturday, currency: 'CDF', ruleSetId: data.rules.id, lines: weeklyLinesFor(data, monday) }); await load(); setMessage(t('payroll.draftSaved')) } catch (e) { setError(getErrorMessage(e)) } finally { setSaving(false) } }
   const saveNetCorrection = async (amount,reason) => {
@@ -355,7 +341,6 @@ export default function PayrollOperations() {
         <button className="btn-secondary" disabled={loading || saving || runActionSaving} onClick={draftRun ? refreshDraftFromAttendance : () => load()}>{t(draftRun ? 'payroll.refreshFromAttendance' : 'payroll.refresh')}</button>
       </div>
     </div></div>
-    {monday===COMPENSATION_WEEK && (!weeklyRun || weeklyRun.status==='draft') && <div className="surface-card mb-3 flex flex-wrap items-center justify-between gap-2 p-3"><span className="text-sm font-bold">{'تعويضات Peinture Raghibe ? 18 عاملاً ? CDF 374,000'}</span><button className="btn-primary" disabled={loading||saving||runActionSaving} onClick={applyCompensations}>{'تطبيق التعويضات المؤكدة'}</button></div>}
     <PayrollRecoveryLedger entries={data?.payrollRecoveries || []} />
     <PayrollNotes warnings={payrollWarnings} t={t} />
     <PayrollWorkerSearch lines={lines} paymentType="weekly" value={workerSearch} onChange={setWorkerSearch} onSelect={(line) => { setSelectedTeamId(String(line.worker.team_id || 'unassigned')); setEditingWorkerId(String(line.worker.id)) }} t={t} />
